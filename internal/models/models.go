@@ -2,33 +2,23 @@ package models
 
 import "time"
 
-type JobPayload struct {
-	Name    string
-	Payload map[string]interface{}
-	Handler func(map[string]interface{})
-}
-
-type JobStatus int
+type JobType string
 
 const (
-	READY JobStatus = iota
-	ACTIVE
-	SUCCEEDED
-	FAILED
-	DELAYED
-	SCHEDULED
+	READY     JobType = "READY"
+	DELAYED   JobType = "DELAYED"
+	SCHEDULED JobType = "SCHEDULED"
 )
 
 type Job struct {
-	ID           string    `redis:"id"`
-	Name         string    `redis:"name"`
-	QueueName    string    `redis:"queueName"`
-	Status       JobStatus `redis:"status"`
-	LeaseOwner   string    `redis:"leaseOwner"`
-	LeaseExpiry  time.Time `redis:"leaseExpiry"`
-	Priority     int       `redis:"priority"`
-	RetriesCount int       `redis:"retriesCount"`
-	MaxRetries   int       `redis:"maxRetries"`
+	ID           string            `redis:"id"`
+	Name         string            `redis:"name"`
+	Payload      map[string]string `redis:"payload"`
+	LeaseOwner   string            `redis:"leaseOwner"`
+	LeaseExpiry  time.Time         `redis:"leaseExpiry"`
+	Priority     int               `redis:"priority"`
+	RetriesCount int               `redis:"retriesCount"`
+	MaxRetries   int               `redis:"maxRetries"`
 
 	// if job is DELAYED
 	After time.Duration `redis:"after"`
@@ -39,13 +29,13 @@ type Job struct {
 	CreatedAt time.Time `redis:"createdAt"`
 }
 
-type JobConfiguration struct {
+type DefaultJobConfiguration struct {
 	DefaultPriority   int
 	DefaultMaxRetries int
 }
 
 type Worker struct {
-	ID                string        `redis:"id"`
-	HeartbeatInterval time.Duration `redis:"heartBeatInterval"`
-	CurrentJobID      string        `redis:"currentJobId"`
+	ID                string
+	HeartbeatInterval time.Duration
+	CurrentJobID      string
 }

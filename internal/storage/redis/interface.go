@@ -11,7 +11,7 @@ import (
 type RedisInterface interface {
 	// sorted set functions
 	DeleteSortedSet(context.Context, string) error
-	AddMemberToSortedSet(context.Context, string, float64, string) error
+	AddMemberToSortedSet(context.Context, string, int, string) error
 	GetARangeOfMembers(context.Context, string, int64, int64) ([]string, error)
 	GetAndRemoveNextMemberFromSortedSet(context.Context, string) (string, error)
 	RemoveASpecificMemberFromSortedSet(context.Context, string, string) error
@@ -29,7 +29,8 @@ type redisStruct struct {
 	client *redis.Client
 }
 
-func NewRedisInterface(client *redis.Client) RedisInterface {
+func NewRedisInterface() RedisInterface {
+	client := LoadRedis()
 	return &redisStruct{
 		client: client,
 	}
@@ -48,10 +49,10 @@ func (r *redisStruct) DeleteSortedSet(ctx context.Context, sortedSetName string)
 func (r *redisStruct) AddMemberToSortedSet(
 	ctx context.Context,
 	sortedSetName string,
-	score float64,
+	score int,
 	data string,
 ) error {
-	err := r.client.ZAdd(ctx, sortedSetName, redis.Z{Score: score, Member: data}).Err()
+	err := r.client.ZAdd(ctx, sortedSetName, redis.Z{Score: float64(score), Member: data}).Err()
 	if err != nil {
 		return err
 	}

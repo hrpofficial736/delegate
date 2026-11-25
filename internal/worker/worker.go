@@ -5,26 +5,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/google/uuid"
-	"github.com/hrpofficial736/forgequeue/internal/models"
-	"github.com/hrpofficial736/forgequeue/internal/registry"
-	"github.com/hrpofficial736/forgequeue/internal/storage/redis"
+	"github.com/hrpofficial736/delegate | update/internal/models"
+	"github.com/hrpofficial736/delegate | update/internal/storage/redis"
 	"time"
 )
 
 type WorkerInterface interface {
 	StartWorker(context.Context)
 	lookForJobMeta(context.Context) *models.Job
-	getJobFunction(string) (*models.JobPayload, error)
 	createOrUpdateWorker(context.Context, string, *models.Worker) error
 }
 
 type workerStruct struct {
 	ri redis.RedisInterface
-	rg registry.JobsRegistryInterface
 }
 
-func NewWorkerInterface(ri redis.RedisInterface, rg registry.JobsRegistryInterface) WorkerInterface {
-	return &workerStruct{ri, rg}
+func NewWorkerInterface(ri redis.RedisInterface) WorkerInterface {
+	return &workerStruct{ri}
 }
 
 func (w *workerStruct) lookForJobMeta(ctx context.Context) *models.Job {
@@ -40,16 +37,6 @@ func (w *workerStruct) lookForJobMeta(ctx context.Context) *models.Job {
 	}
 
 	return jobMeta
-}
-
-func (w *workerStruct) getJobFunction(hash string) (*models.JobPayload, error) {
-	jobFunc, err := w.rg.GetJob(hash)
-
-	if err != nil {
-		return &models.JobPayload{}, fmt.Errorf("no function for given job ID")
-	}
-
-	return jobFunc, nil
 }
 
 func (w *workerStruct) createOrUpdateWorker(ctx context.Context, hash string, data *models.Worker) error {
@@ -71,7 +58,7 @@ func (w *workerStruct) createOrUpdateWorker(ctx context.Context, hash string, da
 	return nil
 }
 
-func (w *workerStruct) StartWorker(ctx context.Context) {
+func (w *workerStruct) RunWorker(ctx context.Context) {
 	// creating worker hash
 	workerHash := fmt.Sprintf("worker:%s", uuid.New().String())
 
@@ -83,16 +70,18 @@ func (w *workerStruct) StartWorker(ctx context.Context) {
 
 	err := w.createOrUpdateWorker(ctx, workerHash, workerData)
 
-	time.AfterFunc(30*time.Second, func() {
-		err := w.createOrUpdateWorker(ctx, workerHash, workerData)
-		if err != nil {
-			return
-		}
-	})
-
 	if err != nil {
 		return
 	}
+
+	go func() {
+		time.AfterFunc(30*time.Second, func() {
+			err := w.createOrUpdateWorker(ctx, workerHash, workerData)
+			if err != nil {
+				return
+			}
+		})
+	}()
 
 	job := &models.JobPayload{}
 

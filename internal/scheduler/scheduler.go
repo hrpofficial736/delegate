@@ -2,7 +2,7 @@ package scheduler
 
 import (
 	"context"
-	"github.com/hrpofficial736/forgequeue/internal/storage/redis"
+	"github.com/hrpofficial736/delegate | update/internal/storage/redis"
 	"time"
 )
 

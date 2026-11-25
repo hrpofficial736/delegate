@@ -1,4 +1,4 @@
-module github.com/hrpofficial736/forgequeue
+module github.com/hrpofficial736/delegate
 
 go 1.25.10
 

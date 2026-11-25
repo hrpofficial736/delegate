@@ -3,8 +3,8 @@ package recoverer
 import (
 	"context"
 	"encoding/json"
-	"github.com/hrpofficial736/forgequeue/internal/models"
-	"github.com/hrpofficial736/forgequeue/internal/storage/redis"
+	"github.com/hrpofficial736/delegate | update/internal/models"
+	"github.com/hrpofficial736/delegate | update/internal/storage/redis"
 	"time"
 )
 
