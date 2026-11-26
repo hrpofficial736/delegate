@@ -25,7 +25,11 @@ func main() {
 		fmt.Println("Good Night", j.Payload["name"])
 	})
 
-	if err := worker.StartWorker(); err != nil {
+	worker.HandleJob("late_job", func(ctx context.Context, j *models.Job) {
+		fmt.Println("you are late", j.Payload["name"])
+	})
+	ctx := context.Background()
+	if err := worker.StartWorker(ctx); err != nil {
 		return
 	}
 }

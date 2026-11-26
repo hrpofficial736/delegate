@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"time"
+
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/lib"
 )
@@ -48,6 +50,15 @@ func main() {
 		},
 		Type:     models.READY,
 		Priority: 1,
+	})
+
+	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
+		Name: "late_job",
+		Payload: map[string]string{
+			"name": "Harshit",
+		},
+		Type:  models.DELAYED,
+		After: 10 * time.Second,
 	})
 
 }

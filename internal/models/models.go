@@ -8,6 +8,7 @@ const (
 	READY     JobType = "READY"
 	DELAYED   JobType = "DELAYED"
 	SCHEDULED JobType = "SCHEDULED"
+	ACTIVE    JobType = "ACTIVE"
 )
 
 type Job struct {

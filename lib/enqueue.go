@@ -12,12 +12,12 @@ import (
 )
 
 type JobConfig struct {
-	Name      string
-	Payload   map[string]string
-	Type      models.JobType
-	Duration  time.Duration
-	Timestamp time.Time
-	Priority  int
+	Name     string
+	Payload  map[string]string
+	Type     models.JobType
+	After    time.Duration
+	At       time.Time
+	Priority int
 }
 
 type EnqueueJobInterface interface {
@@ -45,15 +45,21 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 		Priority: cfg.Priority,
 	}
 
+	var score int64
+
 	if cfg.Type == models.DELAYED {
-		jobMetadata.After = cfg.Duration
+		jobMetadata.After = cfg.After
+		score = time.Now().Add(cfg.After).UnixMilli()
 	} else if cfg.Type == models.SCHEDULED {
-		jobMetadata.At = cfg.Timestamp
+		jobMetadata.At = cfg.At
+		score = cfg.At.UnixMilli()
+	} else {
+		score = int64(cfg.Priority)
 	}
 
 	jobMetadataInBytes, _ := json.Marshal(jobMetadata)
 
-	err := e.ri.AddMemberToSortedSet(ctx, string(cfg.Type), cfg.Priority, string(jobMetadataInBytes))
+	err := e.ri.AddMemberToSortedSet(ctx, string(cfg.Type), score, string(jobMetadataInBytes))
 
 	if err != nil {
 		return err

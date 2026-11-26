@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
@@ -14,7 +15,8 @@ type JobHandler func(context.Context, *models.Job)
 
 // worker interface to access all the functionalities a worker can perform.
 type Worker interface {
-	StartWorker() error
+	StartWorker(context.Context) error
+	checkAndDoWork(context.Context) error
 	HandleJob(string, JobHandler)
 }
 
@@ -29,37 +31,49 @@ func NewWorker() Worker {
 	return &worker{ri, ei}
 }
 
-func (w *worker) StartWorker() error {
-	ctx := context.Background()
+func (w *worker) StartWorker(ctx context.Context) error {
+	ticker := time.NewTicker(time.Second)
 
 	for {
-		jobInString, err := w.ri.GetAndRemoveNextMemberFromSortedSet(ctx, string(models.READY))
-
-		if err != nil {
-			fmt.Println("error getting job from the sorted set", err)
-			return err
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			if err := w.checkAndDoWork(ctx); err != nil {
+				fmt.Println(err)
+			}
 		}
-
-		if jobInString == "" {
-			return nil
-		}
-
-		var job *models.Job
-
-		if err := json.Unmarshal([]byte(jobInString), &job); err != nil {
-			fmt.Println("error decoding json string of job", err)
-			return err
-		}
-
-		if !w.ei.CheckJob(job.Name) {
-			return fmt.Errorf("job not found!")
-		}
-
-		handler := w.ei.GetJob(job.Name)
-
-		handler(ctx, job)
-
 	}
+}
+
+func (w *worker) checkAndDoWork(ctx context.Context) error {
+	jobInString, err := w.ri.GetAndRemoveNextMemberFromSortedSet(ctx, string(models.READY))
+
+	if err != nil {
+		fmt.Println("error getting job from the sorted set", err)
+		return err
+	}
+
+	if jobInString == "" {
+		return nil
+	}
+
+	var job *models.Job
+
+	if err := json.Unmarshal([]byte(jobInString), &job); err != nil {
+		fmt.Println("error decoding json string of job", err)
+		return err
+	}
+
+	if !w.ei.CheckJob(job.Name) {
+		return fmt.Errorf("job not found!")
+	}
+
+	handler := w.ei.GetJob(job.Name)
+
+	handler(ctx, job)
+
+	return nil
 
 }
 

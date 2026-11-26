@@ -1,26 +1,31 @@
-package recoverer
+package lib
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/hrpofficial736/delegate | update/internal/models"
-	"github.com/hrpofficial736/delegate | update/internal/storage/redis"
+	"fmt"
 	"time"
+
+	"github.com/hrpofficial736/delegate/internal/models"
+	"github.com/hrpofficial736/delegate/internal/storage/redis"
 )
 
-type RecovererInterface interface {
+type Recoverer interface {
 	StartRecoverer(context.Context) error
+	checkAndRecover(context.Context) error
 }
 
 type recoverer struct {
 	ri redis.RedisInterface
 }
 
-func NewRecovererInterface(ri redis.RedisInterface) RecovererInterface {
+func NewRecoverer() Recoverer {
+	ri := redis.NewRedisInterface()
 	return &recoverer{ri}
 }
 
-func (r *recoverer) StartRecoverer(ctx context.Context) error {
+func (r *recoverer) checkAndRecover(ctx context.Context) error {
+
 	// calculating the current time
 	currTime := time.Now().UnixMilli()
 
@@ -44,7 +49,7 @@ func (r *recoverer) StartRecoverer(ctx context.Context) error {
 		}
 
 		// removing all those jobs from ACTIVE queue
-		err := r.ri.RemoveASpecificMemberFromSortedSet(ctx, "ACTIVE", job.ID)
+		err := r.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.ACTIVE), job.ID)
 		if err != nil {
 			return err
 		}
@@ -56,11 +61,27 @@ func (r *recoverer) StartRecoverer(ctx context.Context) error {
 		}
 
 		// pushing jobs back to READY queue
-		err = r.ri.AddMemberToSortedSet(ctx, "READY", float64(currTime), string(jobInBytes))
+		err = r.ri.AddMemberToSortedSet(ctx, string(models.READY), currTime, string(jobInBytes))
 		if err != nil {
 			return err
 		}
 	}
 
 	return nil
+
+}
+
+func (r *recoverer) StartRecoverer(ctx context.Context) error {
+	ticker := time.NewTicker(time.Second)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			if err := r.checkAndRecover(ctx); err != nil {
+				fmt.Println(err)
+			}
+		}
+	}
 }
