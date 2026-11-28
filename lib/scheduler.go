@@ -3,10 +3,10 @@ package lib
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
+	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"time"
 )
 
 type Scheduler interface {
@@ -27,22 +27,20 @@ func NewScheduler() Scheduler {
 // transferring jobs from SCHEDULES queue to the READY queue
 func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 	currTime := time.Now().UnixMilli()
-	cronJobs, err := s.ri.GetARangeOfMembers(
+
+	result, err := s.ri.RunLuaScript(
 		ctx,
-		string(models.SCHEDULED),
-		0,
-		currTime,
+		scripts.CRON_JOBS_SCHEDULER_SCRIPT,
+		[]string{string(models.SCHEDULED), string(models.READY)},
+		[]int64{currTime, time.Duration(24 * time.Hour).Milliseconds()},
 	)
+
+	if result == "" {
+		return nil
+	}
 
 	if err != nil {
 		return err
-	}
-
-	for _, job := range cronJobs {
-		err := s.ri.AddMemberToSortedSet(ctx, string(models.READY), currTime, job)
-		if err != nil {
-			return err
-		}
 	}
 
 	return nil
@@ -52,26 +50,20 @@ func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 func (s *scheduler) scheduleDelayedJobs(ctx context.Context) error {
 
 	currTime := time.Now().UnixMilli()
-	delayedJobs, err := s.ri.GetARangeOfMembers(
+
+	result, err := s.ri.RunLuaScript(
 		ctx,
-		string(models.DELAYED),
-		0,
-		currTime,
+		scripts.DELAYED_JOBS_SCHEDULER_SCRIPT,
+		[]string{string(models.DELAYED), string(models.READY)},
+		[]int64{currTime},
 	)
+
+	if result == "" {
+		return nil
+	}
 
 	if err != nil {
 		return err
-	}
-
-	for _, job := range delayedJobs {
-		err := s.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.DELAYED), job)
-		if err != nil {
-			return err
-		}
-		err = s.ri.AddMemberToSortedSet(ctx, string(models.READY), currTime, job)
-		if err != nil {
-			return err
-		}
 	}
 
 	return nil

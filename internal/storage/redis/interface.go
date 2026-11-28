@@ -23,6 +23,9 @@ type RedisInterface interface {
 	// hash functions
 	CreateHash(context.Context, string, any) error
 	GetHashValue(context.Context, string) (map[string]string, error)
+
+	// run script
+	RunLuaScript(context.Context, string, []string, []int64) (interface{}, error)
 }
 
 type redisStruct struct {
@@ -157,6 +160,28 @@ func (r *redisStruct) GetHashValue(ctx context.Context, hash string) (map[string
 
 	if len(result) == 0 {
 		return nil, fmt.Errorf("hash not found!")
+	}
+
+	return result, nil
+}
+
+func (r *redisStruct) RunLuaScript(ctx context.Context, script string, keys []string, values []int64) (interface{}, error) {
+	redisScript := redis.NewScript(script)
+
+	args := make([]interface{}, len(values))
+
+	for i, v := range values {
+		args[i] = v
+	}
+
+	result, err := redisScript.Run(ctx, r.client, keys, args...).Result()
+
+	if err == redis.Nil {
+		return "", nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("error running the script: %w", err)
 	}
 
 	return result, nil

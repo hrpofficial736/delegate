@@ -2,12 +2,11 @@ package lib
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"time"
-
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
+	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"time"
 )
 
 type Recoverer interface {
@@ -26,45 +25,21 @@ func NewRecoverer() Recoverer {
 
 func (r *recoverer) checkAndRecover(ctx context.Context) error {
 
-	// calculating the current time
 	currTime := time.Now().UnixMilli()
 
-	// getting all jobs that have expired lease(currTime == lease time)
-	jobs, err := r.ri.GetARangeOfMembers(
+	result, err := r.ri.RunLuaScript(
 		ctx,
-		"ACTIVE",
-		0,
-		currTime,
+		scripts.RECOVERER_SCRIPT,
+		[]string{string(models.ACTIVE), string(models.READY)},
+		[]int64{currTime},
 	)
 
 	if err != nil {
 		return err
 	}
 
-	for _, jobAsString := range jobs {
-		var job models.Job
-
-		if err := json.Unmarshal([]byte(jobAsString), &job); err != nil {
-			return err
-		}
-
-		// removing all those jobs from ACTIVE queue
-		err := r.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.ACTIVE), job.ID)
-		if err != nil {
-			return err
-		}
-
-		jobInBytes, err := json.Marshal(job)
-
-		if err != nil {
-			return err
-		}
-
-		// pushing jobs back to READY queue
-		err = r.ri.AddMemberToSortedSet(ctx, string(models.READY), currTime, string(jobInBytes))
-		if err != nil {
-			return err
-		}
+	if result == "" {
+		return nil
 	}
 
 	return nil

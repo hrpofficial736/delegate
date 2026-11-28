@@ -48,11 +48,23 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 	var score int64
 
 	if cfg.Type == models.DELAYED {
+
+		if cfg.After == 0 {
+			return fmt.Errorf("'After' property is required for delayed jobs.")
+		}
+
 		jobMetadata.After = cfg.After
 		score = time.Now().Add(cfg.After).UnixMilli()
+
 	} else if cfg.Type == models.SCHEDULED {
+
+		if cfg.At.IsZero() {
+			return fmt.Errorf("'At' property is required for scheduled jobs.")
+		}
+
 		jobMetadata.At = cfg.At
 		score = cfg.At.UnixMilli()
+
 	} else {
 		score = int64(cfg.Priority)
 	}

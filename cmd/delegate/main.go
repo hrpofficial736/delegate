@@ -49,7 +49,7 @@ func main() {
 			"name": "Harry",
 		},
 		Type:     models.READY,
-		Priority: 1,
+		Priority: 2,
 	})
 
 	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
@@ -59,6 +59,15 @@ func main() {
 		},
 		Type:  models.DELAYED,
 		After: 10 * time.Second,
+	})
+
+	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
+		Name: "confusing_job",
+		Payload: map[string]string{
+			"name": "Elliot",
+		},
+		Type:     models.READY,
+		Priority: 10,
 	})
 
 }

@@ -12,22 +12,16 @@ const (
 )
 
 type Job struct {
-	ID           string            `redis:"id"`
-	Name         string            `redis:"name"`
-	Payload      map[string]string `redis:"payload"`
-	LeaseOwner   string            `redis:"leaseOwner"`
-	LeaseExpiry  time.Time         `redis:"leaseExpiry"`
-	Priority     int               `redis:"priority"`
-	RetriesCount int               `redis:"retriesCount"`
-	MaxRetries   int               `redis:"maxRetries"`
-
-	// if job is DELAYED
-	After time.Duration `redis:"after"`
-
-	// if job is SCHEDULED
-	At time.Time `redis:"at"`
-
-	CreatedAt time.Time `redis:"createdAt"`
+	ID           string            `redis:"id" json:"id"`
+	Name         string            `redis:"name" json:"name"`
+	Payload      map[string]string `redis:"payload" json:"payload"`
+	LeaseExpiry  int64             `redis:"leaseExpiry" json:"leaseExpiry"`
+	Priority     int               `redis:"priority" json:"priority"`
+	RetriesCount int               `redis:"retriesCount" json:"retriesCount"`
+	MaxRetries   int               `redis:"maxRetries" json:"maxRetries"`
+	After        time.Duration     `redis:"after" json:"after"`
+	At           time.Time         `redis:"at" json:"at"`
+	CreatedAt    time.Time         `redis:"createdAt" json:"createdAt"`
 }
 
 type DefaultJobConfiguration struct {

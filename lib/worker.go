@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
-
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
+	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"time"
 )
 
 // declared type for the actual job functions.
@@ -40,29 +40,32 @@ func (w *worker) StartWorker(ctx context.Context) error {
 			return ctx.Err()
 		case <-ticker.C:
 			if err := w.checkAndDoWork(ctx); err != nil {
-				fmt.Println(err)
+				fmt.Println("error:", err)
 			}
 		}
 	}
 }
 
 func (w *worker) checkAndDoWork(ctx context.Context) error {
-	jobInString, err := w.ri.GetAndRemoveNextMemberFromSortedSet(ctx, string(models.READY))
+	result, err := w.ri.RunLuaScript(
+		ctx,
+		scripts.WORKER_SCRIPT,
+		[]string{string(models.READY), string(models.ACTIVE)},
+		[]int64{1, time.Now().Add(30 * time.Second).UnixMilli()},
+	)
 
 	if err != nil {
-		fmt.Println("error getting job from the sorted set", err)
 		return err
 	}
 
-	if jobInString == "" {
+	if result == "" {
 		return nil
 	}
 
 	var job *models.Job
 
-	if err := json.Unmarshal([]byte(jobInString), &job); err != nil {
-		fmt.Println("error decoding json string of job", err)
-		return err
+	if err := json.Unmarshal([]byte(result.(string)), &job); err != nil {
+		return fmt.Errorf("error converting lua script result to the job model:", err)
 	}
 
 	if !w.ei.CheckJob(job.Name) {
@@ -72,6 +75,13 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	handler := w.ei.GetJob(job.Name)
 
 	handler(ctx, job)
+
+	err = w.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.ACTIVE), result.(string))
+
+	if err != nil {
+		fmt.Println("error removing job from the sorted set", err)
+		return err
+	}
 
 	return nil
 

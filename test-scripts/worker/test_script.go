@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/lib"
 )
@@ -27,6 +29,10 @@ func main() {
 
 	worker.HandleJob("late_job", func(ctx context.Context, j *models.Job) {
 		fmt.Println("you are late", j.Payload["name"])
+	})
+
+	worker.HandleJob("confusing_job", func(ctx context.Context, j *models.Job) {
+		time.Sleep(31 * time.Second)
 	})
 	ctx := context.Background()
 	if err := worker.StartWorker(ctx); err != nil {
