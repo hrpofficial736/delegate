@@ -17,7 +17,7 @@ func main() {
 	enqJobInterface := lib.NewEnqueueJobInterface(djc)
 
 	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
-		Name: "say_hi",
+		Name: "ready_job",
 		Payload: map[string]string{
 			"name": "Harry",
 		},
@@ -26,48 +26,22 @@ func main() {
 	})
 
 	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
-		Name: "say_good_morning",
-		Payload: map[string]string{
-			"name": "Harry",
-		},
-		Type:     models.READY,
-		Priority: 3,
-	})
-
-	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
-		Name: "say_good_evening",
-		Payload: map[string]string{
-			"name": "Harry",
-		},
-		Type:     models.READY,
-		Priority: 2,
-	})
-
-	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
-		Name: "say_good_night",
-		Payload: map[string]string{
-			"name": "Harry",
-		},
-		Type:     models.READY,
-		Priority: 2,
-	})
-
-	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
-		Name: "late_job",
+		Name: "delayed_job",
 		Payload: map[string]string{
 			"name": "Harshit",
 		},
 		Type:  models.DELAYED,
-		After: 10 * time.Second,
+		After: 3 * time.Second,
 	})
 
 	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
-		Name: "confusing_job",
+		Name: "cron_job",
 		Payload: map[string]string{
-			"name": "Elliot",
+			"name": "Harshit",
 		},
-		Type:     models.READY,
-		Priority: 10,
+		Type:  models.SCHEDULED,
+		At:    time.Now(),
+		Every: 5 * time.Second,
 	})
 
 }

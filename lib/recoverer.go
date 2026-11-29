@@ -38,7 +38,7 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 		return err
 	}
 
-	if result == "" {
+	if result == "ok" {
 		return nil
 	}
 

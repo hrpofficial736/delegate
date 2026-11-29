@@ -11,7 +11,7 @@ import (
 )
 
 // declared type for the actual job functions.
-type JobHandler func(context.Context, *models.Job)
+type JobHandler func(context.Context, *models.Job) error
 
 // worker interface to access all the functionalities a worker can perform.
 type Worker interface {
@@ -55,17 +55,17 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	)
 
 	if err != nil {
-		return err
+		return fmt.Errorf("error running the lua script:%w", err)
 	}
 
-	if result == "" {
+	if result == "ok" {
 		return nil
 	}
 
 	var job *models.Job
 
 	if err := json.Unmarshal([]byte(result.(string)), &job); err != nil {
-		return fmt.Errorf("error converting lua script result to the job model:", err)
+		return fmt.Errorf("error converting lua script result to the job model: %w", err)
 	}
 
 	if !w.ei.CheckJob(job.Name) {
@@ -74,13 +74,16 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 
 	handler := w.ei.GetJob(job.Name)
 
-	handler(ctx, job)
+	err = handler(ctx, job)
+
+	if err != nil {
+		return fmt.Errorf("error calling the handler:%w", err)
+	}
 
 	err = w.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.ACTIVE), result.(string))
 
 	if err != nil {
-		fmt.Println("error removing job from the sorted set", err)
-		return err
+		return fmt.Errorf("error removing job from the sorted set:%w", err)
 	}
 
 	return nil

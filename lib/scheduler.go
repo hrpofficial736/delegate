@@ -32,10 +32,10 @@ func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 		ctx,
 		scripts.CRON_JOBS_SCHEDULER_SCRIPT,
 		[]string{string(models.SCHEDULED), string(models.READY)},
-		[]int64{currTime, time.Duration(24 * time.Hour).Milliseconds()},
+		[]int64{currTime},
 	)
 
-	if result == "" {
+	if result == "ok" {
 		return nil
 	}
 
@@ -58,7 +58,7 @@ func (s *scheduler) scheduleDelayedJobs(ctx context.Context) error {
 		[]int64{currTime},
 	)
 
-	if result == "" {
+	if result == "ok" {
 		return nil
 	}
 

@@ -21,6 +21,7 @@ type Job struct {
 	MaxRetries   int               `redis:"maxRetries" json:"maxRetries"`
 	After        time.Duration     `redis:"after" json:"after"`
 	At           time.Time         `redis:"at" json:"at"`
+	Every        int64             `redis:"every" json:"every"`
 	CreatedAt    time.Time         `redis:"createdAt" json:"createdAt"`
 }
 

@@ -9,7 +9,9 @@ for _, job in ipairs(jobs) do
 	local j = cjson.decode(job)
 	local score = tonumber(j.priority)
 	redis.call("ZADD", KEYS[2], score, job)
-	redis.call("ZINCRBY", KEYS[1], tonumber(ARGV[2]), job)
+
+	local increment = tonumber(j.every)
+	redis.call("ZINCRBY", KEYS[1], increment, job)
 end
 
 `

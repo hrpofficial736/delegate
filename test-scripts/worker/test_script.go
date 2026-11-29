@@ -3,8 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"time"
-
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/lib"
 )
@@ -12,27 +10,19 @@ import (
 func main() {
 	worker := lib.NewWorker()
 
-	worker.HandleJob("say_hi", func(ctx context.Context, j *models.Job) {
-		fmt.Println("hi", j.Payload["name"])
+	worker.HandleJob("ready_job", func(ctx context.Context, j *models.Job) error {
+		fmt.Println("this was a ready job", j.Payload["name"])
+		return nil
 	})
 
-	worker.HandleJob("say_good_morning", func(ctx context.Context, j *models.Job) {
-		fmt.Println("Good Morning", j.Payload["name"])
-	})
-	worker.HandleJob("say_good_evening", func(ctx context.Context, j *models.Job) {
-		fmt.Println("Good Evening", j.Payload["name"])
+	worker.HandleJob("delayed_job", func(ctx context.Context, j *models.Job) error {
+		fmt.Println("this was a delayed job", j.Payload["name"])
+		return nil
 	})
 
-	worker.HandleJob("say_good_night", func(ctx context.Context, j *models.Job) {
-		fmt.Println("Good Night", j.Payload["name"])
-	})
-
-	worker.HandleJob("late_job", func(ctx context.Context, j *models.Job) {
-		fmt.Println("you are late", j.Payload["name"])
-	})
-
-	worker.HandleJob("confusing_job", func(ctx context.Context, j *models.Job) {
-		time.Sleep(31 * time.Second)
+	worker.HandleJob("cron_job", func(ctx context.Context, j *models.Job) error {
+		fmt.Println("this is a scheduled job", j.Payload["name"])
+		return nil
 	})
 	ctx := context.Background()
 	if err := worker.StartWorker(ctx); err != nil {

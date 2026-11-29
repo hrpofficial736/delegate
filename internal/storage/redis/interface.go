@@ -177,7 +177,7 @@ func (r *redisStruct) RunLuaScript(ctx context.Context, script string, keys []st
 	result, err := redisScript.Run(ctx, r.client, keys, args...).Result()
 
 	if err == redis.Nil {
-		return "", nil
+		return "ok", nil
 	}
 
 	if err != nil {

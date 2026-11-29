@@ -17,6 +17,7 @@ type JobConfig struct {
 	Type     models.JobType
 	After    time.Duration
 	At       time.Time
+	Every    time.Duration
 	Priority int
 }
 
@@ -61,8 +62,12 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 		if cfg.At.IsZero() {
 			return fmt.Errorf("'At' property is required for scheduled jobs.")
 		}
+		if cfg.Every == 0 {
+			return fmt.Errorf("'Every' property is required for scheduled jobs.")
+		}
 
 		jobMetadata.At = cfg.At
+		jobMetadata.Every = cfg.Every.Milliseconds()
 		score = cfg.At.UnixMilli()
 
 	} else {
