@@ -31,7 +31,7 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 		ctx,
 		scripts.RECOVERER_SCRIPT,
 		[]string{string(models.ACTIVE), string(models.READY)},
-		[]int64{currTime},
+		[]interface{}{currTime},
 	)
 
 	if err != nil {

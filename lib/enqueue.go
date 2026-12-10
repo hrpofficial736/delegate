@@ -12,13 +12,14 @@ import (
 )
 
 type JobConfig struct {
-	Name     string
-	Payload  map[string]string
-	Type     models.JobType
-	After    time.Duration
-	At       time.Time
-	Every    time.Duration
-	Priority int
+	Name       string
+	Payload    map[string]string
+	Type       models.JobType
+	After      time.Duration
+	At         time.Time
+	Every      time.Duration
+	Priority   int
+	MaxRetries int
 }
 
 type EnqueueJobInterface interface {
@@ -40,10 +41,12 @@ func NewEnqueueJobInterface(
 func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error {
 
 	jobMetadata := &models.Job{
-		ID:       fmt.Sprintf("job:%s", uuid.NewString()),
-		Name:     cfg.Name,
-		Payload:  cfg.Payload,
-		Priority: cfg.Priority,
+		ID:           fmt.Sprintf("job:%s", uuid.NewString()),
+		Name:         cfg.Name,
+		Payload:      cfg.Payload,
+		Priority:     cfg.Priority,
+		RetriesCount: 0,
+		MaxRetries:   cfg.MaxRetries,
 	}
 
 	var score int64

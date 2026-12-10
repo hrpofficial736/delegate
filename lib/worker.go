@@ -3,11 +3,12 @@ package lib
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"time"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
-	"time"
 )
 
 // declared type for the actual job functions.
@@ -17,6 +18,7 @@ type JobHandler func(context.Context, *models.Job) error
 type Worker interface {
 	StartWorker(context.Context) error
 	checkAndDoWork(context.Context) error
+	startRenewalProcess(context.Context, string) error
 	HandleJob(string, JobHandler)
 }
 
@@ -46,12 +48,38 @@ func (w *worker) StartWorker(ctx context.Context) error {
 	}
 }
 
+func (w *worker) startRenewalProcess(
+	ctx context.Context,
+	job string,
+) error {
+	ticker := time.NewTicker(10 * time.Second)
+
+	defer ticker.Stop()
+
+	for {
+		select {
+
+		case <-ctx.Done():
+			return ctx.Err()
+
+		case <-ticker.C:
+			updatedScore := time.Now().Add(30 * time.Second).UnixMilli()
+			err := w.ri.UpdateMemberScore(ctx, string(models.ACTIVE), updatedScore, job)
+
+			if err != nil {
+				return err
+			}
+
+		}
+	}
+}
+
 func (w *worker) checkAndDoWork(ctx context.Context) error {
 	result, err := w.ri.RunLuaScript(
 		ctx,
 		scripts.WORKER_SCRIPT,
 		[]string{string(models.READY), string(models.ACTIVE)},
-		[]int64{1, time.Now().Add(30 * time.Second).UnixMilli()},
+		[]interface{}{1, time.Now().Add(30 * time.Second).UnixMilli()},
 	)
 
 	if err != nil {
@@ -64,7 +92,9 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 
 	var job *models.Job
 
-	if err := json.Unmarshal([]byte(result.(string)), &job); err != nil {
+	jobInString := result.(string)
+
+	if err := json.Unmarshal([]byte(jobInString), &job); err != nil {
 		return fmt.Errorf("error converting lua script result to the job model: %w", err)
 	}
 
@@ -74,13 +104,58 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 
 	handler := w.ei.GetJob(job.Name)
 
-	err = handler(ctx, job)
+	renewalCtx, cancelRenewal := context.WithCancel(ctx)
 
-	if err != nil {
-		return fmt.Errorf("error calling the handler:%w", err)
+	renewErr := make(chan error, 1)
+
+	// renewal process in parallel to prevent long-running jobs pushed into the READY.
+	go func() {
+		renewErr <- w.startRenewalProcess(
+			renewalCtx,
+			jobInString,
+		)
+	}()
+
+	jobErr := handler(ctx, job)
+
+	cancelRenewal() // cancels renewal process
+
+	renewalError := <-renewErr
+
+	if renewalError != nil && !errors.Is(renewalError, context.Canceled) {
+		return renewalError
 	}
 
-	err = w.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.ACTIVE), result.(string))
+	if jobErr != nil {
+		var queue models.JobType
+
+		if job.RetriesCount >= job.MaxRetries {
+			queue = models.DLQ
+		} else {
+			queue = models.READY
+			job.RetriesCount += 1
+		}
+
+		updatedJobInBytes, _ := json.Marshal(job)
+
+		keys := []string{string(models.ACTIVE), string(queue)}
+		values := []interface{}{jobInString, string(updatedJobInBytes), job.Priority}
+
+		_, err := w.ri.RunLuaScript(
+			ctx,
+			scripts.WORKER_ERROR_HANDLER_SCRIPT,
+			keys,
+			values,
+		)
+
+		if err != nil {
+			return fmt.Errorf("error running the job failure script:%w", err)
+		}
+
+		return fmt.Errorf("error calling the handler:%w", jobErr)
+	}
+
+	err = w.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.ACTIVE), jobInString)
 
 	if err != nil {
 		return fmt.Errorf("error removing job from the sorted set:%w", err)

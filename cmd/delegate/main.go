@@ -21,8 +21,9 @@ func main() {
 		Payload: map[string]string{
 			"name": "Harry",
 		},
-		Type:     models.READY,
-		Priority: 4,
+		Type:       models.READY,
+		Priority:   4,
+		MaxRetries: 5,
 	})
 
 	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{

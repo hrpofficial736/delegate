@@ -9,6 +9,7 @@ const (
 	DELAYED   JobType = "DELAYED"
 	SCHEDULED JobType = "SCHEDULED"
 	ACTIVE    JobType = "ACTIVE"
+	DLQ       JobType = "DLQ"
 )
 
 type Job struct {

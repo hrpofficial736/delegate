@@ -1,6 +1,7 @@
 package scripts
 
-// take out jobs from ACTIVE for which current_time >= lease_time and move them back to READY with their score
+// get jobs from ACTIVE for which current_time >= lease_time,
+// move them back to READY with their score and remove them from ACTIVE one by one.
 const RECOVERER_SCRIPT string = `
 
 local jobs = redis.call("ZRANGEBYSCORE", KEYS[1], "-inf", tonumber(ARGV[1]))

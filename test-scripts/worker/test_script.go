@@ -12,6 +12,10 @@ func main() {
 
 	worker.HandleJob("ready_job", func(ctx context.Context, j *models.Job) error {
 		fmt.Println("this was a ready job", j.Payload["name"])
+		count := 5
+		if count == 5 {
+			return fmt.Errorf("got error")
+		}
 		return nil
 	})
 

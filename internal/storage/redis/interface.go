@@ -15,6 +15,7 @@ type RedisInterface interface {
 	GetARangeOfMembers(context.Context, string, int64, int64) ([]string, error)
 	GetAndRemoveNextMemberFromSortedSet(context.Context, string) (string, error)
 	RemoveASpecificMemberFromSortedSet(context.Context, string, string) error
+	UpdateMemberScore(context.Context, string, int64, string) error
 
 	// set functions
 	GetValue(context.Context, string) (string, error)
@@ -25,7 +26,7 @@ type RedisInterface interface {
 	GetHashValue(context.Context, string) (map[string]string, error)
 
 	// run script
-	RunLuaScript(context.Context, string, []string, []int64) (interface{}, error)
+	RunLuaScript(context.Context, string, []string, []interface{}) (interface{}, error)
 }
 
 type redisStruct struct {
@@ -112,6 +113,25 @@ func (r *redisStruct) RemoveASpecificMemberFromSortedSet(
 	return nil
 }
 
+func (r *redisStruct) UpdateMemberScore(
+	ctx context.Context,
+	key string,
+	score int64,
+	data string,
+) error {
+	err := r.client.ZAddXX(
+		ctx,
+		key,
+		redis.Z{Member: data, Score: float64(score)},
+	).Err()
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (r *redisStruct) GetValue(
 	ctx context.Context,
 	key string,
@@ -165,7 +185,7 @@ func (r *redisStruct) GetHashValue(ctx context.Context, hash string) (map[string
 	return result, nil
 }
 
-func (r *redisStruct) RunLuaScript(ctx context.Context, script string, keys []string, values []int64) (interface{}, error) {
+func (r *redisStruct) RunLuaScript(ctx context.Context, script string, keys []string, values []interface{}) (interface{}, error) {
 	redisScript := redis.NewScript(script)
 
 	args := make([]interface{}, len(values))

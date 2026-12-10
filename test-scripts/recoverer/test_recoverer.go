@@ -9,5 +9,7 @@ import (
 func main() {
 	rcvr := lib.NewRecoverer()
 	ctx := context.Background()
-	rcvr.StartRecoverer(ctx)
+	if err := rcvr.StartRecoverer(ctx); err != nil {
+		return
+	}
 }
