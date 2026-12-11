@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
+	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
 )
 
 type JobConfig struct {
@@ -18,8 +20,8 @@ type JobConfig struct {
 	After      time.Duration
 	At         time.Time
 	Every      time.Duration
-	Priority   int
-	MaxRetries int
+	Priority   *int
+	MaxRetries *int
 }
 
 type EnqueueJobInterface interface {
@@ -27,64 +29,118 @@ type EnqueueJobInterface interface {
 }
 
 type enqueueJobStruct struct {
-	ri redis.RedisInterface
-	jc models.DefaultJobConfiguration
+	cfg *config.Config
+	ri  redis.RedisInterface
+	jc  models.DefaultJobConfiguration
 }
 
 func NewEnqueueJobInterface(
+	cfg *config.Config,
 	jc models.DefaultJobConfiguration,
 ) EnqueueJobInterface {
 	ri := redis.NewRedisInterface()
-	return &enqueueJobStruct{ri, jc}
+	return &enqueueJobStruct{cfg, ri, jc}
 }
 
 func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error {
+
+	priority, maxRetries := 0, 3
+
+	if e.jc.DefaultPriority != nil {
+		if *e.jc.DefaultPriority < 0 {
+			return fmt.Errorf("default priority can't be negative")
+		}
+		priority = *e.jc.DefaultPriority
+	}
+
+	if e.jc.DefaultMaxRetries != nil {
+		if *e.jc.DefaultMaxRetries < 0 {
+			return fmt.Errorf("default max retries can't be negative")
+		}
+		maxRetries = *e.jc.DefaultMaxRetries
+	}
+
+	if cfg.Priority != nil {
+		if *cfg.Priority < 0 {
+			return fmt.Errorf("priority can't be negative")
+		}
+		priority = *cfg.Priority
+	}
+
+	if cfg.MaxRetries != nil {
+		if *cfg.MaxRetries < 0 {
+			return fmt.Errorf("max retries can't be negative")
+		}
+		maxRetries = *cfg.MaxRetries
+	}
 
 	jobMetadata := &models.Job{
 		ID:           fmt.Sprintf("job:%s", uuid.NewString()),
 		Name:         cfg.Name,
 		Payload:      cfg.Payload,
-		Priority:     cfg.Priority,
+		Priority:     priority,
 		RetriesCount: 0,
-		MaxRetries:   cfg.MaxRetries,
+		MaxRetries:   maxRetries,
 	}
 
 	var score int64
 
-	if cfg.Type == models.DELAYED {
+	switch cfg.Type {
 
-		if cfg.After == 0 {
-			return fmt.Errorf("'After' property is required for delayed jobs.")
+	case models.DELAYED:
+		if cfg.After <= 0 {
+			return fmt.Errorf("a positive 'After' property is required for delayed jobs.")
 		}
 
 		jobMetadata.After = cfg.After
 		score = time.Now().Add(cfg.After).UnixMilli()
 
-	} else if cfg.Type == models.SCHEDULED {
-
+	case models.SCHEDULED:
 		if cfg.At.IsZero() {
 			return fmt.Errorf("'At' property is required for scheduled jobs.")
 		}
-		if cfg.Every == 0 {
-			return fmt.Errorf("'Every' property is required for scheduled jobs.")
+		if cfg.Every <= 0 || cfg.Every.Milliseconds() <= 0 {
+			return fmt.Errorf("a positive 'Every' property is required for scheduled jobs.")
 		}
 
 		jobMetadata.At = cfg.At
 		jobMetadata.Every = cfg.Every.Milliseconds()
 		score = cfg.At.UnixMilli()
 
-	} else {
-		score = int64(cfg.Priority)
+	case models.READY:
+		score = int64(priority)
+
+	default:
+		return fmt.Errorf("invalid job type!")
 	}
 
 	jobMetadataInBytes, _ := json.Marshal(jobMetadata)
 
-	err := e.ri.AddMemberToSortedSet(ctx, string(cfg.Type), score, string(jobMetadataInBytes))
+	// atomically checking queue length and enqueueing only when the current count is less than queue limit.
+	result, err := e.ri.RunLuaScript(
+		ctx,
+		scripts.ENQUEUE_SCRIPT,
+		[]string{
+			string(models.READY),
+			string(models.DELAYED),
+			string(models.SCHEDULED),
+			string(cfg.Type),
+		},
+		[]interface{}{
+			e.cfg.QUEUE_LIMIT,
+			score,
+			string(jobMetadataInBytes),
+		},
+	)
 
 	if err != nil {
-		return err
+		return fmt.Errorf("error running enqueue lua script: %w", err)
 	}
 
-	return nil
+	if result == "full" {
+		return fmt.Errorf("queue limit exceeded!")
+	}
+	fmt.Printf("job %s queued successfully!", jobMetadata.Name)
 
+	return nil
 }

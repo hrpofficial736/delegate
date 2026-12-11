@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
@@ -162,7 +163,6 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	}
 
 	return nil
-
 }
 
 func (w *worker) HandleJob(jobName string, handler JobHandler) {

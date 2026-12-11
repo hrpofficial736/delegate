@@ -27,8 +27,8 @@ type Job struct {
 }
 
 type DefaultJobConfiguration struct {
-	DefaultPriority   int
-	DefaultMaxRetries int
+	DefaultPriority   *int
+	DefaultMaxRetries *int
 }
 
 type Worker struct {

@@ -3,10 +3,12 @@ package lib
 import (
 	"context"
 	"fmt"
+	"time"
+
+	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
-	"time"
 )
 
 type Recoverer interface {
@@ -15,12 +17,14 @@ type Recoverer interface {
 }
 
 type recoverer struct {
+	cfg *config.Config
 	ri redis.RedisInterface
 }
 
 func NewRecoverer() Recoverer {
 	ri := redis.NewRedisInterface()
-	return &recoverer{ri}
+	cfg := config.LoadConfig()
+	return &recoverer{cfg, ri}
 }
 
 func (r *recoverer) checkAndRecover(ctx context.Context) error {
@@ -30,8 +34,13 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 	result, err := r.ri.RunLuaScript(
 		ctx,
 		scripts.RECOVERER_SCRIPT,
-		[]string{string(models.ACTIVE), string(models.READY)},
-		[]interface{}{currTime},
+		[]string{
+			string(models.READY),
+			string(models.DELAYED),
+			string(models.SCHEDULED),
+			string(models.ACTIVE),
+		},
+		[]interface{}{r.cfg.QUEUE_LIMIT, currTime},
 	)
 
 	if err != nil {

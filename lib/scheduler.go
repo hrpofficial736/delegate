@@ -3,10 +3,12 @@ package lib
 import (
 	"context"
 	"fmt"
+	"time"
+
+	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
-	"time"
 )
 
 type Scheduler interface {
@@ -16,12 +18,14 @@ type Scheduler interface {
 }
 
 type scheduler struct {
+	cfg *config.Config
 	ri redis.RedisInterface
 }
 
 func NewScheduler() Scheduler {
 	ri := redis.NewRedisInterface()
-	return &scheduler{ri}
+	cfg := config.LoadConfig()
+	return &scheduler{cfg, ri}
 }
 
 // transferring jobs from SCHEDULES queue to the READY queue
@@ -31,8 +35,12 @@ func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 	result, err := s.ri.RunLuaScript(
 		ctx,
 		scripts.CRON_JOBS_SCHEDULER_SCRIPT,
-		[]string{string(models.SCHEDULED), string(models.READY)},
-		[]interface{}{currTime},
+		[]string{
+			string(models.READY),
+			string(models.DELAYED),
+			string(models.SCHEDULED),
+		},
+		[]interface{}{s.cfg.QUEUE_LIMIT, currTime},
 	)
 
 	if result == "ok" {

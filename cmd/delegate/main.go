@@ -2,31 +2,44 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/lib"
 )
 
 func main() {
 	ctx := context.Background()
+	cfg := config.LoadConfig()
 
 	// sample job
-	djc := models.DefaultJobConfiguration{DefaultPriority: 100, DefaultMaxRetries: 5}
+	defPriority, defMaxRetries := 0, 5
+	djc := models.DefaultJobConfiguration{
+		DefaultPriority:   &defPriority,
+		DefaultMaxRetries: &defMaxRetries,
+	}
 
-	enqJobInterface := lib.NewEnqueueJobInterface(djc)
+	enqJobInterface := lib.NewEnqueueJobInterface(cfg, djc)
 
-	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
+	priority, maxRetries := 4, 5
+	err := enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name: "ready_job",
 		Payload: map[string]string{
 			"name": "Harry",
 		},
 		Type:       models.READY,
-		Priority:   4,
-		MaxRetries: 5,
+		Priority:   &priority,
+		MaxRetries: &maxRetries,
 	})
 
-	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	err = enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name: "delayed_job",
 		Payload: map[string]string{
 			"name": "Harshit",
@@ -35,7 +48,12 @@ func main() {
 		After: 3 * time.Second,
 	})
 
-	enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	err = enqJobInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name: "cron_job",
 		Payload: map[string]string{
 			"name": "Harshit",
@@ -45,4 +63,8 @@ func main() {
 		Every: 5 * time.Second,
 	})
 
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
 }
