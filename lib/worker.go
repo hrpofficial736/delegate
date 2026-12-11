@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
@@ -24,14 +25,16 @@ type Worker interface {
 }
 
 type worker struct {
-	ri redis.RedisInterface
-	ei EntriesInterface
+	cfg *config.Config
+	ri  redis.RedisInterface
+	ei  EntriesInterface
 }
 
 func NewWorker() Worker {
+	cfg := config.LoadConfig()
 	ri := redis.NewRedisInterface()
 	ei := NewEntriesInterface()
-	return &worker{ri, ei}
+	return &worker{cfg, ri, ei}
 }
 
 func (w *worker) StartWorker(ctx context.Context) error {
@@ -79,8 +82,21 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	result, err := w.ri.RunLuaScript(
 		ctx,
 		scripts.WORKER_SCRIPT,
-		[]string{string(models.READY), string(models.ACTIVE)},
-		[]interface{}{1, time.Now().Add(30 * time.Second).UnixMilli()},
+		[]string{
+			"TOKEN_BUCKET",
+			"token_count",
+			"last_refill_ms",
+			string(models.ACTIVE),
+			string(models.READY),
+		},
+		[]interface{}{
+			w.cfg.DEFAULT_TOKEN_COUNT,
+			time.Now().UnixMilli(),
+			time.Second.Milliseconds(),
+			w.cfg.RUNNING_QUEUE_LIMIT,
+			1,
+			time.Now().Add(30 * time.Second).UnixMilli(),
+		},
 	)
 
 	if err != nil {
@@ -88,6 +104,14 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	}
 
 	if result == "ok" {
+		return nil
+	}
+
+	if result == "active_jobs_full" {
+		return nil
+	}
+
+	if result == "no_tokens_left" {
 		return nil
 	}
 
