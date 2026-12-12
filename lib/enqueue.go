@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/google/uuid"
 	"github.com/hrpofficial736/delegate/internal/config"
@@ -40,8 +41,9 @@ func NewEnqueueJobInterface(
 	cfg *config.Config,
 	jc models.DefaultJobConfiguration,
 	obs observability.Observer,
+	opts *redisClient.Options,
 ) EnqueueJobInterface {
-	ri := redis.NewRedisInterface()
+	ri := redis.NewRedisInterface(opts)
 	return &enqueueJobStruct{cfg, ri, jc, obs}
 }
 

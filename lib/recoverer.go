@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
@@ -23,8 +24,8 @@ type recoverer struct {
 	obs observability.Observer
 }
 
-func NewRecoverer(obs observability.Observer) Recoverer {
-	ri := redis.NewRedisInterface()
+func NewRecoverer(obs observability.Observer, opts *redisClient.Options) Recoverer {
+	ri := redis.NewRedisInterface(opts)
 	cfg := config.LoadConfig()
 	return &recoverer{cfg, ri, obs}
 }

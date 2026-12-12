@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
+	redisClient "github.com/redis/go-redis/v9"
+
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
-	"time"
 )
 
 // declared type for the actual job functions.
@@ -23,8 +25,8 @@ type dlqWorker struct {
 	ri redis.RedisInterface
 }
 
-func NewDLQWorker() DLQWorker {
-	ri := redis.NewRedisInterface()
+func NewDLQWorker(opts *redisClient.Options) DLQWorker {
+	ri := redis.NewRedisInterface(opts)
 	return &dlqWorker{ri}
 }
 

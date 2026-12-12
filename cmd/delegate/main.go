@@ -10,6 +10,7 @@ import (
 	"github.com/hrpofficial736/delegate/lib"
 	"github.com/hrpofficial736/delegate/observability"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -31,7 +32,12 @@ func main() {
 		return
 	}
 
-	enqJobInterface := lib.NewEnqueueJobInterface(cfg, djc, obs)
+	enqJobInterface := lib.NewEnqueueJobInterface(cfg, djc, obs, &redis.Options{
+		Addr: "localhost:6379",
+		Password: "",
+		DB: 0,
+		Protocol: 2,
+	})
 
 	priority, maxRetries := 4, 5
 	err := enqJobInterface.EnqueueJob(ctx, lib.JobConfig{

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
@@ -32,9 +33,9 @@ type worker struct {
 	obs observability.Observer 
 }
 
-func NewWorker(obs observability.Observer) Worker {
+func NewWorker(obs observability.Observer, opts *redisClient.Options) Worker {
 	cfg := config.LoadConfig()
-	ri := redis.NewRedisInterface()
+	ri := redis.NewRedisInterface(opts)
 	ei := NewEntriesInterface()
 
 	return &worker{cfg, ri, ei, obs}

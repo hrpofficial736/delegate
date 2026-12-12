@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
@@ -22,8 +23,8 @@ type scheduler struct {
 	ri redis.RedisInterface
 }
 
-func NewScheduler() Scheduler {
-	ri := redis.NewRedisInterface()
+func NewScheduler(opts *redisClient.Options) Scheduler {
+	ri := redis.NewRedisInterface(opts)
 	cfg := config.LoadConfig()
 	return &scheduler{cfg, ri}
 }
