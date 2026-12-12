@@ -6,10 +6,19 @@ import (
 
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/observability"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 func main() {
-	worker := lib.NewWorker()
+	rgstry := prometheus.NewRegistry()
+	obs, obsErr := observability.NewObserver(rgstry)
+
+	if obsErr != nil {
+		fmt.Println(obsErr)
+		return
+	}
+	worker := lib.NewWorker(obs)
 
 	worker.HandleJob("say_hi", func(ctx context.Context, j *models.Job) error {
 		fmt.Println("hi", j.Payload["name"])

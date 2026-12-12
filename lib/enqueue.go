@@ -11,6 +11,7 @@ import (
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"github.com/hrpofficial736/delegate/observability"
 )
 
 type JobConfig struct {
@@ -32,14 +33,16 @@ type enqueueJobStruct struct {
 	cfg *config.Config
 	ri  redis.RedisInterface
 	jc  models.DefaultJobConfiguration
+	obs observability.Observer
 }
 
 func NewEnqueueJobInterface(
 	cfg *config.Config,
 	jc models.DefaultJobConfiguration,
+	obs observability.Observer,
 ) EnqueueJobInterface {
 	ri := redis.NewRedisInterface()
-	return &enqueueJobStruct{cfg, ri, jc}
+	return &enqueueJobStruct{cfg, ri, jc, obs}
 }
 
 func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error {
@@ -116,7 +119,8 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 
 	jobMetadataInBytes, _ := json.Marshal(jobMetadata)
 
-	// atomically checking queue length and enqueueing only when the current count is less than queue limit.
+	/* atomically checking queue length and enqueueing only
+    when the current count is less than queue limit. */
 	result, err := e.ri.RunLuaScript(
 		ctx,
 		scripts.ENQUEUE_SCRIPT,
@@ -141,6 +145,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 		return fmt.Errorf("queue limit exceeded!")
 	}
 	fmt.Printf("job %s queued successfully!", jobMetadata.Name)
+	e.obs.JobEnqueued()
 
 	return nil
 }

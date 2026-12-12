@@ -11,6 +11,7 @@ import (
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"github.com/hrpofficial736/delegate/observability"
 )
 
 // declared type for the actual job functions.
@@ -28,13 +29,15 @@ type worker struct {
 	cfg *config.Config
 	ri  redis.RedisInterface
 	ei  EntriesInterface
+	obs observability.Observer 
 }
 
-func NewWorker() Worker {
+func NewWorker(obs observability.Observer) Worker {
 	cfg := config.LoadConfig()
 	ri := redis.NewRedisInterface()
 	ei := NewEntriesInterface()
-	return &worker{cfg, ri, ei}
+
+	return &worker{cfg, ri, ei, obs}
 }
 
 func (w *worker) StartWorker(ctx context.Context) error {
@@ -112,6 +115,7 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	}
 
 	if result == "no_tokens_left" {
+		w.obs.JobRateLimited()
 		return nil
 	}
 
@@ -141,7 +145,13 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 		)
 	}()
 
+	startTime := time.Now()
+	
+	w.obs.JobStarted()
+
 	jobErr := handler(ctx, job)
+
+	duration := time.Since(startTime)
 
 	cancelRenewal() // cancels renewal process
 
@@ -150,6 +160,8 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	if renewalError != nil && !errors.Is(renewalError, context.Canceled) {
 		return renewalError
 	}
+
+	w.obs.JobFinished(duration, jobErr)
 
 	if jobErr != nil {
 		var queue models.JobType
@@ -175,6 +187,12 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 
 		if err != nil {
 			return fmt.Errorf("error running the job failure script:%w", err)
+		}
+
+		if queue == models.DLQ {
+			w.obs.JobDeadLettered()
+		} else {
+			w.obs.JobRetried()
 		}
 
 		return fmt.Errorf("error calling the handler:%w", jobErr)

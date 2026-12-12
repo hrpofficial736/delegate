@@ -8,6 +8,8 @@ import (
 	"github.com/hrpofficial736/delegate/internal/config"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/observability"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 func main() {
@@ -21,7 +23,15 @@ func main() {
 		DefaultMaxRetries: &defMaxRetries,
 	}
 
-	enqJobInterface := lib.NewEnqueueJobInterface(cfg, djc)
+	rgstry := prometheus.NewRegistry()
+	obs, obsErr := observability.NewObserver(rgstry)
+
+	if obsErr != nil {
+		fmt.Println(obsErr)
+		return
+	}
+
+	enqJobInterface := lib.NewEnqueueJobInterface(cfg, djc, obs)
 
 	priority, maxRetries := 4, 5
 	err := enqJobInterface.EnqueueJob(ctx, lib.JobConfig{

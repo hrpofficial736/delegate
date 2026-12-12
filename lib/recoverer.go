@@ -9,6 +9,7 @@ import (
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"github.com/hrpofficial736/delegate/observability"
 )
 
 type Recoverer interface {
@@ -19,12 +20,13 @@ type Recoverer interface {
 type recoverer struct {
 	cfg *config.Config
 	ri redis.RedisInterface
+	obs observability.Observer
 }
 
-func NewRecoverer() Recoverer {
+func NewRecoverer(obs observability.Observer) Recoverer {
 	ri := redis.NewRedisInterface()
 	cfg := config.LoadConfig()
-	return &recoverer{cfg, ri}
+	return &recoverer{cfg, ri, obs}
 }
 
 func (r *recoverer) checkAndRecover(ctx context.Context) error {
@@ -50,6 +52,8 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 	if result == "ok" {
 		return nil
 	}
+
+	r.obs.JobRecovered()
 
 	return nil
 
