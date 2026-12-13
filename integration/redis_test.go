@@ -21,6 +21,19 @@ func TestLoadRedis(t *testing.T) {
 	})
 	ctx := t.Context()
 
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+
+		if err := client.FlushDB(ctx).Err(); err != nil {
+			t.Errorf("flush test Redis: %v", err)
+		}
+
+		if err := client.Close(); err != nil {
+			t.Errorf("close Redis client: %v", err)
+		}
+	})
+
 	_, err := client.Set(ctx, "foo", "bar", 0).Result()
 
 	if err != nil {
@@ -39,11 +52,6 @@ func TestLoadRedis(t *testing.T) {
 		t.Fatal("LoadRedis test failed")
 		return
 	}
-
-	t.Cleanup(func() {
-		client.FlushDB(ctx)
-		client.Close()
-	})
 }
 
 func TestRunLuaScript(t *testing.T) {

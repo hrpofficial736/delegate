@@ -77,26 +77,59 @@ func TestEnqueueClaim(t *testing.T) {
 	worker := lib.NewWorker(obs, opts)
 
 	newCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	jobDone := make(chan struct{})
 	workerDone := make(chan error, 1)
+	jobClaimed := make(chan struct{})
 
 	worker.HandleJob("ready_job", func(ctx context.Context, j *models.Job) error {
 		fmt.Println("this is a ready job", j.Payload["name"])
-		close(jobDone)
+		close(jobClaimed)
 		return nil
 	})
 
 	go func() { workerDone <- worker.StartWorker(newCtx) }()
 
-	select {
-	case <-jobDone:
+	t.Cleanup(func() {
 		cancel()
-	case <-newCtx.Done():
-		t.Fatal("TestEnqueueClaim test failed: job did not finish in time")
+
+		select {
+			case err := <-workerDone:
+			if err != nil &&
+			!errors.Is(err, context.Canceled) &&
+			!errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("worker exited unexpectedly: %v", err)
+			}
+
+			case <-time.After(time.Second):
+			t.Error("worker did not stop")
+		}
+	})
+
+	select {
+		case <-jobClaimed:
+		fmt.Println("job claimed")
+		case <-newCtx.Done():
+		t.Fatal("TestEnqueueClaim test failed: job wasn't claimed from ACTIVE in time")
+		
 	}
 
-	if err := <-workerDone; err != nil && !errors.Is(err, context.Canceled) {
-		t.Fatal("TestEnqueueClaim test failed:", err)
-		return
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		result, err := client.ZCard(newCtx, string(models.ACTIVE)).Result()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if result == 0 {
+			break
+		}
+
+		select {
+		case <-ticker.C:
+		case <-newCtx.Done():
+			t.Fatal("TestEnqueueClaim test failed: job wasn't removed from ACTIVE in time")
+		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,13 +33,13 @@ func TestEnqueueClaimRetry(t *testing.T) {
 		t.Fatalf("flush test Redis: %v", err)
 	}
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2 * time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
 		if err := client.FlushDB(ctx).Err(); err != nil {
 			t.Errorf("flush test Redis: %v", err)
 		}
-		
+
 		if err := client.Close(); err != nil {
 			t.Errorf("close Redis client: %v", err)
 		}
@@ -51,7 +52,7 @@ func TestEnqueueClaimRetry(t *testing.T) {
 		return
 	}
 	cfg := config.LoadConfig()
-	priority, maxRetries := 0, 5
+	priority, maxRetries := 0, 2
 	enqInterface := lib.NewEnqueueJobInterface(
 		cfg,
 		models.DefaultJobConfiguration{
@@ -75,29 +76,72 @@ func TestEnqueueClaimRetry(t *testing.T) {
 	worker := lib.NewWorker(obs, opts)
 
 	newCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	jobDone := make(chan struct{})
 	workerDone := make(chan error, 1)
+	var calls atomic.Int32
+	retried := make(chan struct{})
 
 	worker.HandleJob("retry_job", func(ctx context.Context, j *models.Job) error {
 		fmt.Println("this is a retry job", j.Payload["name"])
-		if j.RetriesCount < j.MaxRetries-1 {
-			return fmt.Errorf("error occured!")
+		if calls.Add(1) == 1 {
+			return fmt.Errorf("first attempt failed!")
 		}
-		close(jobDone)
+		close(retried)
 		return nil
 	})
 
+	
+
 	go func() { workerDone <- worker.StartWorker(newCtx) }()
 
-	select {
-	case <-jobDone:
+	t.Cleanup(func() {
 		cancel()
+
+		select {
+		case err := <-workerDone:
+			if err != nil &&
+				!errors.Is(err, context.Canceled) &&
+				!errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("worker exited unexpectedly: %v", err)
+			}
+
+		case <-time.After(time.Second):
+			t.Error("worker did not stop")
+		}
+	})
+
+	select {
+	case <-retried:
+		fmt.Println("retried")
 	case <-newCtx.Done():
-		t.Fatal("TestEnqueueClaimRetry test failed: job did not finish in time")
+		t.Fatal("TestEnqueueClaimRetry test failed: job wasn't retried in time")
 	}
 
-	if err := <-workerDone; err != nil && !errors.Is(err, context.Canceled) {
-		t.Fatal("TestEnqueueClaimRetry test failed:", err)
-		return
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("expected two handler attempts, got %d", got)
+	}
+
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		readyResult, err := client.ZCard(newCtx, string(models.READY)).Result()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		activeResult, err := client.ZCard(newCtx, string(models.ACTIVE)).Result()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if readyResult == 0 && activeResult == 0 {
+			break
+		}
+
+		select {
+		case <-ticker.C:
+		case <-newCtx.Done():
+			t.Fatal("TestEnqueueClaimRetry test failed: job wasn't inserted in READY in time")
+		}
 	}
 }

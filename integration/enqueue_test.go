@@ -46,7 +46,7 @@ func TestEnqueueJob(t *testing.T) {
 	obs, obsErr := observability.NewObserver(rgstry)
 
 	if obsErr != nil {
-		t.Fatal("TestEnqueueJob test failed", obsErr)
+		t.Fatalf("TestEnqueueJob test failed: %v", obsErr)
 		return
 	}
 	cfg := config.LoadConfig()
@@ -68,8 +68,30 @@ func TestEnqueueJob(t *testing.T) {
 	})
 
 	if err != nil {
-		t.Fatal("TestEnqueueJob test failed")
+		t.Fatalf("TestEnqueueJob test failed: %v", err)
 		return
 	}
 
+	newCtx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		result, err := client.ZCard(newCtx, string(models.READY)).Result()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if result == 1 {
+			break
+		}
+
+		select {
+		case <-ticker.C:
+		case <-newCtx.Done():
+			t.Fatal("TestEnqueueJob test failed: job wasn't inserted in READY in time")
+		}
+	}
 }

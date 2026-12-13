@@ -32,6 +32,7 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 	if err := client.FlushDB(ctx).Err(); err != nil {
 		t.Fatalf("flush test Redis: %v", err)
 	}
+
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -44,6 +45,7 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 			t.Errorf("close Redis client: %v", err)
 		}
 	})
+
 	rgstry := prometheus.NewRegistry()
 	obs, obsErr := observability.NewObserver(rgstry)
 
@@ -51,6 +53,7 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 		t.Fatal("TestEnqueueClaimDLQ test failed", obsErr)
 		return
 	}
+
 	cfg := config.LoadConfig()
 	priority, maxRetries := 0, 5
 	enqInterface := lib.NewEnqueueJobInterface(
@@ -77,26 +80,49 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 	worker := lib.NewWorker(obs, opts)
 
 	newCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	jobDone := make(chan struct{})
 	workerDone := make(chan error, 1)
 
 	worker.HandleJob("dlq_job", func(ctx context.Context, j *models.Job) error {
 		fmt.Println("this is a dlq job", j.Payload["name"])
-		close(jobDone)
 		return fmt.Errorf("error occured")
 	})
 
 	go func() { workerDone <- worker.StartWorker(newCtx) }()
 
-	select {
-	case <-jobDone:
+	t.Cleanup(func() {
 		cancel()
-	case <-newCtx.Done():
-		t.Fatal("TestEnqueueClaimDLQ test failed: job did not finish in time")
-	}
 
-	if err := <-workerDone; err != nil && !errors.Is(err, context.Canceled) {
-		t.Fatal("TestEnqueueClaimDLQ test failed:", err)
-		return
+		select {
+			case err := <-workerDone:
+			if err != nil &&
+			!errors.Is(err, context.Canceled) &&
+			!errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("worker exited unexpectedly: %v", err)
+			}
+
+			case <-time.After(time.Second):
+			t.Error("worker did not stop")
+		}
+	})
+
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		result, err := client.ZCard(newCtx, string(models.DLQ)).Result()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if result == 1 {
+			break
+		}
+
+		select {
+		case <-ticker.C:
+		case <-newCtx.Done():
+			t.Fatal("TestEnqueueClaimDLQ test failed: job wasn't inserted in DLQ in time")
+		}
 	}
 }
