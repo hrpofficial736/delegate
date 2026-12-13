@@ -73,7 +73,7 @@ func (w *worker) startRenewalProcess(
 			return ctx.Err()
 
 		case <-ticker.C:
-			updatedScore := time.Now().Add(30 * time.Second).UnixMilli()
+			updatedScore := time.Now().Add(w.cfg.LeaseDuration).UnixMilli()
 			err := w.ri.UpdateMemberScore(ctx, string(models.ACTIVE), updatedScore, job)
 
 			if err != nil {
@@ -101,7 +101,7 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 			time.Second.Milliseconds(),
 			w.cfg.RunningQueueLimit,
 			1,
-			time.Now().Add(30 * time.Second).UnixMilli(),
+			time.Now().Add(w.cfg.LeaseDuration).UnixMilli(),
 		},
 	)
 
