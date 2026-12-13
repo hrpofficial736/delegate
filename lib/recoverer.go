@@ -2,8 +2,9 @@ package lib
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"time"
+
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/config"
@@ -69,7 +70,7 @@ func (r *recoverer) StartRecoverer(ctx context.Context) error {
 			return ctx.Err()
 		case <-ticker.C:
 			if err := r.checkAndRecover(ctx); err != nil {
-				fmt.Println(err)
+				slog.Error("recovery failed", "err", err)
 			}
 		}
 	}

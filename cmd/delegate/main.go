@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/hrpofficial736/delegate/internal/config"
+	"github.com/hrpofficial736/delegate/internal/logging"
 	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/lib"
 	"github.com/hrpofficial736/delegate/observability"
@@ -16,6 +18,7 @@ import (
 func main() {
 	ctx := context.Background()
 	cfg := config.LoadConfig()
+	logging.InitLogger()
 
 	// sample job
 	defPriority, defMaxRetries := 0, 5
@@ -51,7 +54,7 @@ func main() {
 	})
 
 	if err != nil {
-		fmt.Println(err)
+		slog.Error("", err)
 		return
 	}
 

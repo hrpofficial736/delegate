@@ -2,7 +2,7 @@ package redis
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -13,7 +13,7 @@ func LoadRedis(opts *redis.Options) *redis.Client {
 	ctx := context.Background()
 
 	if err := client.Ping(ctx).Err(); err != nil {
-		fmt.Println("error connecting with redis...")
+		slog.Error("redis connection failed")
 		return nil
 	}
 

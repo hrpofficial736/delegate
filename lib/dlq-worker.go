@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"time"
+
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/models"
@@ -39,7 +41,7 @@ func (w *dlqWorker) StartWorker(ctx context.Context) error {
 			return ctx.Err()
 		case <-ticker.C:
 			if err := w.checkAndDoWork(ctx); err != nil {
-				fmt.Println("error:", err)
+				slog.Error("error:", err)
 			}
 		}
 	}
@@ -66,9 +68,5 @@ func (w *dlqWorker) checkAndDoWork(ctx context.Context) error {
 	if err := json.Unmarshal([]byte(result.(string)), &job); err != nil {
 		return fmt.Errorf("error converting lua script result to the job model: %w", err)
 	}
-
-	fmt.Println("got a DLQ job: ", job)
-
 	return nil
-
 }

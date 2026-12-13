@@ -2,8 +2,9 @@ package lib
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"time"
+
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/config"
@@ -20,7 +21,7 @@ type Scheduler interface {
 
 type scheduler struct {
 	cfg *config.Config
-	ri redis.RedisInterface
+	ri  redis.RedisInterface
 }
 
 func NewScheduler(opts *redisClient.Options) Scheduler {
@@ -87,10 +88,10 @@ func (s *scheduler) StartScheduler(ctx context.Context) error {
 			return ctx.Err()
 		case <-ticker.C:
 			if err := s.scheduleDelayedJobs(ctx); err != nil {
-				fmt.Println(err)
+				slog.Error("scheduling failed", "err", err)
 			}
 			if err := s.scheduleCronJobs(ctx); err != nil {
-				fmt.Println(err)
+				slog.Error("scheduling failed", "err", err)
 			}
 		}
 	}

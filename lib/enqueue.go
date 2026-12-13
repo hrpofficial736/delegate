@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/google/uuid"
@@ -146,7 +147,6 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 	if result == "full" {
 		return fmt.Errorf("queue limit exceeded!")
 	}
-	fmt.Printf("job %s queued successfully!", jobMetadata.Name)
 	e.obs.JobEnqueued()
 
 	return nil

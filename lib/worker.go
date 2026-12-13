@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
+
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/config"
@@ -50,7 +52,7 @@ func (w *worker) StartWorker(ctx context.Context) error {
 			return ctx.Err()
 		case <-ticker.C:
 			if err := w.checkAndDoWork(ctx); err != nil {
-				fmt.Println("error:", err)
+				slog.Error("worker failed", "err", err)
 			}
 		}
 	}
