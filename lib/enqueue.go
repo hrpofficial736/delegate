@@ -134,7 +134,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 			string(cfg.Type),
 		},
 		[]interface{}{
-			e.cfg.QUEUE_LIMIT,
+			e.cfg.QueueLimit,
 			score,
 			string(jobMetadataInBytes),
 		},

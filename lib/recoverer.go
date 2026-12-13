@@ -44,7 +44,7 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 			string(models.SCHEDULED),
 			string(models.ACTIVE),
 		},
-		[]interface{}{r.cfg.QUEUE_LIMIT, currTime},
+		[]interface{}{r.cfg.QueueLimit, currTime},
 	)
 
 	if err != nil {

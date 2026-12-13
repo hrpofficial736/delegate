@@ -2,7 +2,7 @@ package scripts
 
 // checks queue length and inserts job into the right queue.
 // KEYS = [READY, DELAYED, SCHEDULED, SELECTED_QUEUE]
-// ARGV = [QUEUE_LIMIT, SCORE, JOB_METADATA_IN_STRING]
+// ARGV = [QueueLimit, SCORE, JOB_METADATA_IN_STRING]
 const ENQUEUE_SCRIPT string = `
 
 local jobsInReady = redis.call('ZCARD', KEYS[1])

@@ -96,10 +96,10 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 			string(models.READY),
 		},
 		[]interface{}{
-			w.cfg.DEFAULT_TOKEN_COUNT,
+			w.cfg.DefaultTokenCount,
 			time.Now().UnixMilli(),
 			time.Second.Milliseconds(),
-			w.cfg.RUNNING_QUEUE_LIMIT,
+			w.cfg.RunningQueueLimit,
 			1,
 			time.Now().Add(30 * time.Second).UnixMilli(),
 		},

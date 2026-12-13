@@ -42,7 +42,7 @@ func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 			string(models.DELAYED),
 			string(models.SCHEDULED),
 		},
-		[]interface{}{s.cfg.QUEUE_LIMIT, currTime},
+		[]interface{}{s.cfg.QueueLimit, currTime},
 	)
 
 	if result == "ok" {
