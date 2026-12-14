@@ -54,7 +54,7 @@ func main() {
 	})
 
 	if err != nil {
-		slog.Error("", err)
+		slog.Error("enqueue job failed", "err", err)
 		return
 	}
 
