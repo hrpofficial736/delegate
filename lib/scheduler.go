@@ -7,10 +7,10 @@ import (
 
 	redisClient "github.com/redis/go-redis/v9"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
+	"github.com/hrpofficial736/delegate/lib/config"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"github.com/hrpofficial736/delegate/lib/types"
 )
 
 type Scheduler interface {
@@ -26,7 +26,10 @@ type scheduler struct {
 
 func NewScheduler(opts *redisClient.Options) Scheduler {
 	ri := redis.NewRedisInterface(opts)
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+if err != nil {
+slog.Error("config load failed", "err", err)
+}
 	return &scheduler{cfg, ri}
 }
 
@@ -38,9 +41,9 @@ func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 		ctx,
 		scripts.CRON_JOBS_SCHEDULER_SCRIPT,
 		[]string{
-			string(models.READY),
-			string(models.DELAYED),
-			string(models.SCHEDULED),
+			string(types.READY),
+			string(types.DELAYED),
+			string(types.SCHEDULED),
 		},
 		[]interface{}{s.cfg.QueueLimit, currTime},
 	)
@@ -64,7 +67,7 @@ func (s *scheduler) scheduleDelayedJobs(ctx context.Context) error {
 	result, err := s.ri.RunLuaScript(
 		ctx,
 		scripts.DELAYED_JOBS_SCHEDULER_SCRIPT,
-		[]string{string(models.DELAYED), string(models.READY)},
+		[]string{string(types.DELAYED), string(types.READY)},
 		[]interface{}{currTime},
 	)
 

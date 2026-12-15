@@ -6,15 +6,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
 	redisClient "github.com/redis/go-redis/v9"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -54,11 +55,14 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 		return
 	}
 
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
 	priority, maxRetries := 0, 5
 	enqInterface := lib.NewEnqueueJobInterface(
 		cfg,
-		models.DefaultJobConfiguration{
+		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
 			DefaultMaxRetries: &maxRetries,
 		},
@@ -66,10 +70,10 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 		opts,
 	)
 
-	err := enqInterface.EnqueueJob(ctx, lib.JobConfig{
+	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "dlq_job",
 		Payload: map[string]string{"name": "Harshit"},
-		Type:    models.READY,
+		Type:    types.READY,
 	})
 
 	if err != nil {
@@ -82,7 +86,7 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 	newCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	workerDone := make(chan error, 1)
 
-	worker.HandleJob("dlq_job", func(ctx context.Context, j *models.Job) error {
+	worker.HandleJob("dlq_job", func(ctx context.Context, j *types.Job) error {
 		fmt.Println("this is a dlq job", j.Payload["name"])
 		return fmt.Errorf("error occured")
 	})
@@ -93,14 +97,14 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 		cancel()
 
 		select {
-			case err := <-workerDone:
+		case err := <-workerDone:
 			if err != nil &&
-			!errors.Is(err, context.Canceled) &&
-			!errors.Is(err, context.DeadlineExceeded) {
+				!errors.Is(err, context.Canceled) &&
+				!errors.Is(err, context.DeadlineExceeded) {
 				t.Errorf("worker exited unexpectedly: %v", err)
 			}
 
-			case <-time.After(time.Second):
+		case <-time.After(time.Second):
 			t.Error("worker did not stop")
 		}
 	})
@@ -109,7 +113,7 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 	defer ticker.Stop()
 
 	for {
-		result, err := client.ZCard(newCtx, string(models.DLQ)).Result()
+		result, err := client.ZCard(newCtx, string(types.DLQ)).Result()
 
 		if err != nil {
 			t.Fatal(err)

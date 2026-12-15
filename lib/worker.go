@@ -10,15 +10,15 @@ import (
 
 	redisClient "github.com/redis/go-redis/v9"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 )
 
 // declared type for the actual job functions.
-type JobHandler func(context.Context, *models.Job) error
+type JobHandler func(context.Context, *types.Job) error
 
 // worker interface to access all the functionalities a worker can perform.
 type Worker interface {
@@ -32,13 +32,20 @@ type worker struct {
 	cfg *config.Config
 	ri  redis.RedisInterface
 	ei  EntriesInterface
-	obs observability.Observer 
+	obs observability.Observer
 }
 
 func NewWorker(obs observability.Observer, opts *redisClient.Options) Worker {
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
 	ri := redis.NewRedisInterface(opts)
 	ei := NewEntriesInterface()
+
+	if obs == nil {
+		obs = observability.NewNoopObserver()
+	}
 
 	return &worker{cfg, ri, ei, obs}
 }
@@ -74,7 +81,7 @@ func (w *worker) startRenewalProcess(
 
 		case <-ticker.C:
 			updatedScore := time.Now().Add(w.cfg.LeaseDuration).UnixMilli()
-			err := w.ri.UpdateMemberScore(ctx, string(models.ACTIVE), updatedScore, job)
+			err := w.ri.UpdateMemberScore(ctx, string(types.ACTIVE), updatedScore, job)
 
 			if err != nil {
 				return err
@@ -92,8 +99,8 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 			"TOKEN_BUCKET",
 			"token_count",
 			"last_refill_ms",
-			string(models.ACTIVE),
-			string(models.READY),
+			string(types.ACTIVE),
+			string(types.READY),
 		},
 		[]interface{}{
 			w.cfg.DefaultTokenCount,
@@ -122,7 +129,7 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 		return nil
 	}
 
-	var job *models.Job
+	var job *types.Job
 
 	jobInString := result.(string)
 
@@ -149,7 +156,7 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	}()
 
 	startTime := time.Now()
-	
+
 	w.obs.JobStarted()
 
 	jobErr := handler(ctx, job)
@@ -167,18 +174,18 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 	w.obs.JobFinished(duration, jobErr)
 
 	if jobErr != nil {
-		var queue models.JobType
+		var queue types.JobType
 
 		if job.RetriesCount >= job.MaxRetries {
-			queue = models.DLQ
+			queue = types.DLQ
 		} else {
-			queue = models.READY
+			queue = types.READY
 			job.RetriesCount += 1
 		}
 
 		updatedJobInBytes, _ := json.Marshal(job)
 
-		keys := []string{string(models.ACTIVE), string(queue)}
+		keys := []string{string(types.ACTIVE), string(queue)}
 		values := []interface{}{jobInString, string(updatedJobInBytes), job.Priority}
 
 		_, err := w.ri.RunLuaScript(
@@ -192,7 +199,7 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 			return fmt.Errorf("error running the job failure script:%w", err)
 		}
 
-		if queue == models.DLQ {
+		if queue == types.DLQ {
 			w.obs.JobDeadLettered()
 		} else {
 			w.obs.JobRetried()
@@ -201,7 +208,7 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 		return fmt.Errorf("error calling the handler:%w", jobErr)
 	}
 
-	err = w.ri.RemoveASpecificMemberFromSortedSet(ctx, string(models.ACTIVE), jobInString)
+	err = w.ri.RemoveASpecificMemberFromSortedSet(ctx, string(types.ACTIVE), jobInString)
 
 	if err != nil {
 		return fmt.Errorf("error removing job from the sorted set:%w", err)

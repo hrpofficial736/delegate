@@ -9,17 +9,17 @@ import (
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/google/uuid"
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 )
 
 type JobConfig struct {
 	Name       string
 	Payload    map[string]string
-	Type       models.JobType
+	Type       types.JobType
 	After      time.Duration
 	At         time.Time
 	Every      time.Duration
@@ -34,17 +34,21 @@ type EnqueueJobInterface interface {
 type enqueueJobStruct struct {
 	cfg *config.Config
 	ri  redis.RedisInterface
-	jc  models.DefaultJobConfiguration
+	jc  types.DefaultJobConfiguration
 	obs observability.Observer
 }
 
 func NewEnqueueJobInterface(
 	cfg *config.Config,
-	jc models.DefaultJobConfiguration,
+	jc types.DefaultJobConfiguration,
 	obs observability.Observer,
 	opts *redisClient.Options,
 ) EnqueueJobInterface {
 	ri := redis.NewRedisInterface(opts)
+
+	if obs == nil {
+		obs = observability.NewNoopObserver()
+	}
 	return &enqueueJobStruct{cfg, ri, jc, obs}
 }
 
@@ -80,7 +84,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 		maxRetries = *cfg.MaxRetries
 	}
 
-	jobMetadata := &models.Job{
+	jobMetadata := &types.Job{
 		ID:           fmt.Sprintf("job:%s", uuid.NewString()),
 		Name:         cfg.Name,
 		Payload:      cfg.Payload,
@@ -93,7 +97,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 
 	switch cfg.Type {
 
-	case models.DELAYED:
+	case types.DELAYED:
 		if cfg.After <= 0 {
 			return fmt.Errorf("a positive 'After' property is required for delayed jobs.")
 		}
@@ -101,7 +105,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 		jobMetadata.After = cfg.After
 		score = time.Now().Add(cfg.After).UnixMilli()
 
-	case models.SCHEDULED:
+	case types.SCHEDULED:
 		if cfg.At.IsZero() {
 			return fmt.Errorf("'At' property is required for scheduled jobs.")
 		}
@@ -113,7 +117,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 		jobMetadata.Every = cfg.Every.Milliseconds()
 		score = cfg.At.UnixMilli()
 
-	case models.READY:
+	case types.READY:
 		score = int64(priority)
 
 	default:
@@ -123,14 +127,14 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 	jobMetadataInBytes, _ := json.Marshal(jobMetadata)
 
 	/* atomically checking queue length and enqueueing only
-    when the current count is less than queue limit. */
+	   when the current count is less than queue limit. */
 	result, err := e.ri.RunLuaScript(
 		ctx,
 		scripts.ENQUEUE_SCRIPT,
 		[]string{
-			string(models.READY),
-			string(models.DELAYED),
-			string(models.SCHEDULED),
+			string(types.READY),
+			string(types.DELAYED),
+			string(types.SCHEDULED),
 			string(cfg.Type),
 		},
 		[]interface{}{

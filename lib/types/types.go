@@ -1,4 +1,4 @@
-package models
+package types
 
 import "time"
 
@@ -29,10 +29,4 @@ type Job struct {
 type DefaultJobConfiguration struct {
 	DefaultPriority   *int
 	DefaultMaxRetries *int
-}
-
-type Worker struct {
-	ID                string
-	HeartbeatInterval time.Duration
-	CurrentJobID      string
 }

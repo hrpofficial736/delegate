@@ -6,14 +6,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 	"github.com/prometheus/client_golang/prometheus"
 	redisClient "github.com/redis/go-redis/v9"
@@ -51,11 +52,14 @@ func TestEnqueueClaimRetry(t *testing.T) {
 		t.Fatal("TestEnqueueClaimRetry test failed", obsErr)
 		return
 	}
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
 	priority, maxRetries := 0, 2
 	enqInterface := lib.NewEnqueueJobInterface(
 		cfg,
-		models.DefaultJobConfiguration{
+		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
 			DefaultMaxRetries: &maxRetries,
 		},
@@ -63,10 +67,10 @@ func TestEnqueueClaimRetry(t *testing.T) {
 		opts,
 	)
 
-	err := enqInterface.EnqueueJob(ctx, lib.JobConfig{
+	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "retry_job",
 		Payload: map[string]string{"name": "Harshit"},
-		Type:    models.READY,
+		Type:    types.READY,
 	})
 
 	if err != nil {
@@ -80,7 +84,7 @@ func TestEnqueueClaimRetry(t *testing.T) {
 	var calls atomic.Int32
 	retried := make(chan struct{})
 
-	worker.HandleJob("retry_job", func(ctx context.Context, j *models.Job) error {
+	worker.HandleJob("retry_job", func(ctx context.Context, j *types.Job) error {
 		fmt.Println("this is a retry job", j.Payload["name"])
 		if calls.Add(1) == 1 {
 			return fmt.Errorf("first attempt failed!")
@@ -88,8 +92,6 @@ func TestEnqueueClaimRetry(t *testing.T) {
 		close(retried)
 		return nil
 	})
-
-	
 
 	go func() { workerDone <- worker.StartWorker(newCtx) }()
 
@@ -124,12 +126,12 @@ func TestEnqueueClaimRetry(t *testing.T) {
 	defer ticker.Stop()
 
 	for {
-		readyResult, err := client.ZCard(newCtx, string(models.READY)).Result()
+		readyResult, err := client.ZCard(newCtx, string(types.READY)).Result()
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		activeResult, err := client.ZCard(newCtx, string(models.ACTIVE)).Result()
+		activeResult, err := client.ZCard(newCtx, string(types.ACTIVE)).Result()
 		if err != nil {
 			t.Fatal(err)
 		}

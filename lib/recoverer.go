@@ -7,10 +7,10 @@ import (
 
 	redisClient "github.com/redis/go-redis/v9"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/internal/storage/redis/scripts"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 )
 
@@ -21,28 +21,34 @@ type Recoverer interface {
 
 type recoverer struct {
 	cfg *config.Config
-	ri redis.RedisInterface
+	ri  redis.RedisInterface
 	obs observability.Observer
 }
 
 func NewRecoverer(obs observability.Observer, opts *redisClient.Options) Recoverer {
 	ri := redis.NewRedisInterface(opts)
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
+
+	if obs == nil {
+		obs = observability.NewNoopObserver()
+	}
 	return &recoverer{cfg, ri, obs}
 }
 
 func (r *recoverer) checkAndRecover(ctx context.Context) error {
-
 	currTime := time.Now().UnixMilli()
 
 	result, err := r.ri.RunLuaScript(
 		ctx,
 		scripts.RECOVERER_SCRIPT,
 		[]string{
-			string(models.READY),
-			string(models.DELAYED),
-			string(models.SCHEDULED),
-			string(models.ACTIVE),
+			string(types.READY),
+			string(types.DELAYED),
+			string(types.SCHEDULED),
+			string(types.ACTIVE),
 		},
 		[]interface{}{r.cfg.QueueLimit, currTime},
 	)

@@ -6,13 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 	"github.com/prometheus/client_golang/prometheus"
 	redisClient "github.com/redis/go-redis/v9"
@@ -57,11 +58,14 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 		t.Fatal("TestEnqueueScheduleClaim test failed", obsErr)
 		return
 	}
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
 	priority, maxRetries := 0, 0
 	enqInterface := lib.NewEnqueueJobInterface(
 		cfg,
-		models.DefaultJobConfiguration{
+		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
 			DefaultMaxRetries: &maxRetries,
 		},
@@ -69,10 +73,10 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 		opts,
 	)
 
-	err := enqInterface.EnqueueJob(ctx, lib.JobConfig{
+	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "cron_job",
 		Payload: map[string]string{"name": "Harshit"},
-		Type:    models.SCHEDULED,
+		Type:    types.SCHEDULED,
 		At:      time.Now().Add(10 * time.Second),
 		Every:   time.Hour,
 	})
@@ -85,7 +89,7 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "delayed_job",
 		Payload: map[string]string{"name": "Harshit"},
-		Type:    models.DELAYED,
+		Type:    types.DELAYED,
 		After:   10 * time.Second,
 	})
 
@@ -124,13 +128,13 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 	})
 
 	jobsDone := make(chan string, 2)
-	worker.HandleJob("cron_job", func(ctx context.Context, j *models.Job) error {
+	worker.HandleJob("cron_job", func(ctx context.Context, j *types.Job) error {
 		fmt.Println("this is a cron job", j.Payload["name"])
 		jobsDone <- "cron"
 		return nil
 	})
 
-	worker.HandleJob("delayed_job", func(ctx context.Context, j *models.Job) error {
+	worker.HandleJob("delayed_job", func(ctx context.Context, j *types.Job) error {
 		fmt.Println("this is a delayed job", j.Payload["name"])
 		jobsDone <- "delayed"
 		return nil
@@ -154,7 +158,7 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 	defer ticker.Stop()
 
 	for {
-		n, err := client.ZCard(newCtx, string(models.ACTIVE)).Result()
+		n, err := client.ZCard(newCtx, string(types.ACTIVE)).Result()
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -7,6 +7,20 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+func NewNoopObserver() Observer {
+	return noopObserver{}
+}
+
+type noopObserver struct{}
+
+func (noopObserver) JobEnqueued()                     {}
+func (noopObserver) JobStarted()                      {}
+func (noopObserver) JobFinished(time.Duration, error) {}
+func (noopObserver) JobRetried()                      {}
+func (noopObserver) JobDeadLettered()                 {}
+func (noopObserver) JobRecovered()                    {}
+func (noopObserver) JobRateLimited()                  {}
+
 type Observer interface {
 	JobEnqueued()
 	JobStarted()

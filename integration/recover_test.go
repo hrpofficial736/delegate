@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 	"github.com/prometheus/client_golang/prometheus"
 	redisClient "github.com/redis/go-redis/v9"
@@ -52,7 +52,7 @@ func TestRecover(t *testing.T) {
 
 	priority := 0
 
-	job := &models.Job{
+	job := &types.Job{
 		ID:       "job:test",
 		Name:     "ready_job",
 		Payload:  map[string]string{"name": "Harshit"},
@@ -65,7 +65,7 @@ func TestRecover(t *testing.T) {
 	}
 
 	expired := time.Now().Add(-time.Second).UnixMilli()
-	_, err = client.ZAdd(ctx, string(models.ACTIVE), redisClient.Z{
+	_, err = client.ZAdd(ctx, string(types.ACTIVE), redisClient.Z{
 		Score:  float64(expired),
 		Member: data,
 	}).Result()
@@ -101,12 +101,12 @@ func TestRecover(t *testing.T) {
 	defer ticker.Stop()
 
 	for {
-		readyResult, err := client.ZCard(newCtx, string(models.READY)).Result()
+		readyResult, err := client.ZCard(newCtx, string(types.READY)).Result()
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		activeResult, err := client.ZCard(newCtx, string(models.ACTIVE)).Result()
+		activeResult, err := client.ZCard(newCtx, string(types.ACTIVE)).Result()
 		if err != nil {
 			t.Fatal(err)
 		}

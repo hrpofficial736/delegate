@@ -4,13 +4,14 @@ package integration
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 	"github.com/prometheus/client_golang/prometheus"
 	redisClient "github.com/redis/go-redis/v9"
@@ -49,11 +50,14 @@ func TestEnqueueJob(t *testing.T) {
 		t.Fatalf("TestEnqueueJob test failed: %v", obsErr)
 		return
 	}
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
 	priority, maxRetries := 0, 0
 	enqInterface := lib.NewEnqueueJobInterface(
 		cfg,
-		models.DefaultJobConfiguration{
+		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
 			DefaultMaxRetries: &maxRetries,
 		},
@@ -61,10 +65,10 @@ func TestEnqueueJob(t *testing.T) {
 		opts,
 	)
 
-	err := enqInterface.EnqueueJob(ctx, lib.JobConfig{
+	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "ready_job",
 		Payload: map[string]string{"name": "Harshit"},
-		Type:    models.READY,
+		Type:    types.READY,
 	})
 
 	if err != nil {
@@ -78,7 +82,7 @@ func TestEnqueueJob(t *testing.T) {
 	defer ticker.Stop()
 
 	for {
-		result, err := client.ZCard(newCtx, string(models.READY)).Result()
+		result, err := client.ZCard(newCtx, string(types.READY)).Result()
 
 		if err != nil {
 			t.Fatal(err)

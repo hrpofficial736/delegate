@@ -6,13 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/hrpofficial736/delegate/internal/config"
-	"github.com/hrpofficial736/delegate/internal/models"
 	"github.com/hrpofficial736/delegate/internal/storage/redis"
 	"github.com/hrpofficial736/delegate/lib"
+	"github.com/hrpofficial736/delegate/lib/config"
+	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
 	"github.com/prometheus/client_golang/prometheus"
 	redisClient "github.com/redis/go-redis/v9"
@@ -31,15 +32,15 @@ func TestEnqueueClaim(t *testing.T) {
 	if err := client.FlushDB(ctx).Err(); err != nil {
 		t.Fatalf("flush test Redis: %v", err)
 	}
-	
+
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2 * time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
 		if err := client.FlushDB(ctx).Err(); err != nil {
 			t.Errorf("flush test Redis: %v", err)
 		}
-		
+
 		if err := client.Close(); err != nil {
 			t.Errorf("close Redis client: %v", err)
 		}
@@ -51,11 +52,14 @@ func TestEnqueueClaim(t *testing.T) {
 		t.Fatal("TestEnqueueClaim test failed", obsErr)
 		return
 	}
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
 	priority, maxRetries := 0, 0
 	enqInterface := lib.NewEnqueueJobInterface(
 		cfg,
-		models.DefaultJobConfiguration{
+		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
 			DefaultMaxRetries: &maxRetries,
 		},
@@ -63,10 +67,10 @@ func TestEnqueueClaim(t *testing.T) {
 		opts,
 	)
 
-	err := enqInterface.EnqueueJob(ctx, lib.JobConfig{
+	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "ready_job",
 		Payload: map[string]string{"name": "Harshit"},
-		Type:    models.READY,
+		Type:    types.READY,
 	})
 
 	if err != nil {
@@ -80,7 +84,7 @@ func TestEnqueueClaim(t *testing.T) {
 	workerDone := make(chan error, 1)
 	jobClaimed := make(chan struct{})
 
-	worker.HandleJob("ready_job", func(ctx context.Context, j *models.Job) error {
+	worker.HandleJob("ready_job", func(ctx context.Context, j *types.Job) error {
 		fmt.Println("this is a ready job", j.Payload["name"])
 		close(jobClaimed)
 		return nil
@@ -92,31 +96,31 @@ func TestEnqueueClaim(t *testing.T) {
 		cancel()
 
 		select {
-			case err := <-workerDone:
+		case err := <-workerDone:
 			if err != nil &&
-			!errors.Is(err, context.Canceled) &&
-			!errors.Is(err, context.DeadlineExceeded) {
+				!errors.Is(err, context.Canceled) &&
+				!errors.Is(err, context.DeadlineExceeded) {
 				t.Errorf("worker exited unexpectedly: %v", err)
 			}
 
-			case <-time.After(time.Second):
+		case <-time.After(time.Second):
 			t.Error("worker did not stop")
 		}
 	})
 
 	select {
-		case <-jobClaimed:
+	case <-jobClaimed:
 		fmt.Println("job claimed")
-		case <-newCtx.Done():
+	case <-newCtx.Done():
 		t.Fatal("TestEnqueueClaim test failed: job wasn't claimed from ACTIVE in time")
-		
+
 	}
 
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 
 	for {
-		result, err := client.ZCard(newCtx, string(models.ACTIVE)).Result()
+		result, err := client.ZCard(newCtx, string(types.ACTIVE)).Result()
 
 		if err != nil {
 			t.Fatal(err)
