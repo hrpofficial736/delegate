@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hrpofficial736/delegate/internal/storage/redis"
+	"github.com/hrpofficial736/delegate/internal/redis"
 	"github.com/hrpofficial736/delegate/lib"
 	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"

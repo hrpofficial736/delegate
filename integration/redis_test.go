@@ -9,7 +9,7 @@ import (
 
 	redisClient "github.com/redis/go-redis/v9"
 
-	"github.com/hrpofficial736/delegate/internal/storage/redis"
+	"github.com/hrpofficial736/delegate/internal/redis"
 )
 
 func TestLoadRedis(t *testing.T) {
