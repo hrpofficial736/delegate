@@ -3,6 +3,8 @@ package redis
 import (
 	"context"
 	"fmt"
+
+	"github.com/hrpofficial736/delegate/internal/redis/scripts"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -17,13 +19,24 @@ type RedisInterface interface {
 
 type redisStruct struct {
 	client *redis.Client
+	luaScripts map[string]*redis.Script
 }
 
 func NewRedisInterface(opts *redis.Options) RedisInterface {
-	client := LoadRedis(opts)
-	return &redisStruct{
-		client: client,
+	r := &redisStruct{
+		client: LoadRedis(opts),
 	}
+	r.luaScripts = map[string]*redis.Script{
+		"ENQUEUE_SCRIPT": redis.NewScript(scripts.ENQUEUE_SCRIPT),
+		"WORKER_SCRIPT": redis.NewScript(scripts.WORKER_SCRIPT),
+		"WORKER_ERROR_HANDLER_SCRIPT": redis.NewScript(scripts.WORKER_ERROR_HANDLER_SCRIPT),
+		"CRON_JOBS_SCHEDULER_SCRIPT": redis.NewScript(scripts.CRON_JOBS_SCHEDULER_SCRIPT),
+		"DELAYED_JOBS_SCHEDULER_SCRIPT": redis.NewScript(scripts.DELAYED_JOBS_SCHEDULER_SCRIPT),
+		"RECOVERER_SCRIPT": redis.NewScript(scripts.RECOVERER_SCRIPT),
+		"DLQ_SCRIPT": redis.NewScript(scripts.DLQ_SCRIPT),
+	}
+
+	return r
 }
 
 func (r *redisStruct) RemoveASpecificMemberFromSortedSet(
@@ -59,7 +72,7 @@ func (r *redisStruct) UpdateMemberScore(
 }
 
 func (r *redisStruct) RunLuaScript(ctx context.Context, script string, keys []string, values []interface{}) (interface{}, error) {
-	redisScript := redis.NewScript(script)
+	redisScript := r.luaScripts[script]
 
 	args := make([]interface{}, len(values))
 

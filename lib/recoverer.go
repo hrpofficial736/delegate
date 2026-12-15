@@ -8,7 +8,6 @@ import (
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/redis"
-	"github.com/hrpofficial736/delegate/internal/redis/scripts"
 	"github.com/hrpofficial736/delegate/lib/config"
 	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
@@ -43,7 +42,7 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 
 	result, err := r.ri.RunLuaScript(
 		ctx,
-		scripts.RECOVERER_SCRIPT,
+		"RECOVERER_SCRIPT",
 		[]string{
 			string(types.READY),
 			string(types.DELAYED),

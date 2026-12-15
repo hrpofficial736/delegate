@@ -11,7 +11,6 @@ import (
 	redisClient "github.com/redis/go-redis/v9"
 
 	"github.com/hrpofficial736/delegate/internal/redis"
-	"github.com/hrpofficial736/delegate/internal/redis/scripts"
 	"github.com/hrpofficial736/delegate/lib/config"
 	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
@@ -51,7 +50,7 @@ func NewWorker(obs observability.Observer, opts *redisClient.Options) Worker {
 }
 
 func (w *worker) StartWorker(ctx context.Context) error {
-	ticker := time.NewTicker(time.Second)
+	ticker := time.NewTicker(time.Millisecond)
 
 	for {
 		select {
@@ -94,7 +93,7 @@ func (w *worker) startRenewalProcess(
 func (w *worker) checkAndDoWork(ctx context.Context) error {
 	result, err := w.ri.RunLuaScript(
 		ctx,
-		scripts.WORKER_SCRIPT,
+		"WORKER_SCRIPT",
 		[]string{
 			"TOKEN_BUCKET",
 			"token_count",
@@ -190,7 +189,7 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 
 		_, err := w.ri.RunLuaScript(
 			ctx,
-			scripts.WORKER_ERROR_HANDLER_SCRIPT,
+			"WORKER_ERROR_HANDLER_SCRIPT",
 			keys,
 			values,
 		)

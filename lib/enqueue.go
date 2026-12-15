@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hrpofficial736/delegate/internal/redis"
-	"github.com/hrpofficial736/delegate/internal/redis/scripts"
 	"github.com/hrpofficial736/delegate/lib/config"
 	"github.com/hrpofficial736/delegate/lib/types"
 	"github.com/hrpofficial736/delegate/observability"
@@ -85,7 +84,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 	}
 
 	jobMetadata := &types.Job{
-		ID:           fmt.Sprintf("job:%s", uuid.NewString()),
+		ID:           "job:" + uuid.NewString(),
 		Name:         cfg.Name,
 		Payload:      cfg.Payload,
 		Priority:     priority,
@@ -130,7 +129,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 	   when the current count is less than queue limit. */
 	result, err := e.ri.RunLuaScript(
 		ctx,
-		scripts.ENQUEUE_SCRIPT,
+		"ENQUEUE_SCRIPT",
 		[]string{
 			string(types.READY),
 			string(types.DELAYED),
@@ -140,7 +139,7 @@ func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error 
 		[]interface{}{
 			e.cfg.QueueLimit,
 			score,
-			string(jobMetadataInBytes),
+			jobMetadataInBytes,
 		},
 	)
 

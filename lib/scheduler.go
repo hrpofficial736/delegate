@@ -9,7 +9,6 @@ import (
 
 	"github.com/hrpofficial736/delegate/lib/config"
 	"github.com/hrpofficial736/delegate/internal/redis"
-	"github.com/hrpofficial736/delegate/internal/redis/scripts"
 	"github.com/hrpofficial736/delegate/lib/types"
 )
 
@@ -39,7 +38,7 @@ func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 
 	result, err := s.ri.RunLuaScript(
 		ctx,
-		scripts.CRON_JOBS_SCHEDULER_SCRIPT,
+		"CRON_JOBS_SCHEDULER_SCRIPT",
 		[]string{
 			string(types.READY),
 			string(types.DELAYED),
@@ -66,7 +65,7 @@ func (s *scheduler) scheduleDelayedJobs(ctx context.Context) error {
 
 	result, err := s.ri.RunLuaScript(
 		ctx,
-		scripts.DELAYED_JOBS_SCHEDULER_SCRIPT,
+		"DELAYED_JOBS_SCHEDULER_SCRIPT",
 		[]string{string(types.DELAYED), string(types.READY)},
 		[]interface{}{currTime},
 	)
