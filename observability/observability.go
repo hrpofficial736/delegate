@@ -19,6 +19,7 @@ func (noopObserver) JobFinished(time.Duration, error) {}
 func (noopObserver) JobRetried()                      {}
 func (noopObserver) JobDeadLettered()                 {}
 func (noopObserver) JobRecovered()                    {}
+func (noopObserver) JobScheduled()                    {}
 func (noopObserver) JobRateLimited()                  {}
 
 type Observer interface {
@@ -28,6 +29,7 @@ type Observer interface {
 	JobRetried()
 	JobDeadLettered()
 	JobRecovered()
+	JobScheduled()
 	JobRateLimited()
 }
 
@@ -42,49 +44,54 @@ type observer struct {
 type metricName string
 
 const (
-	jobs_enqueued      metricName = "jobs_enqueued"
-	jobs_started       metricName = "jobs_started"
-	jobs_succeeded     metricName = "jobs_succeeded"
-	jobs_failed        metricName = "jobs_failed"
-	jobs_retried       metricName = "jobs_retried"
-	jobs_dead_lettered metricName = "jobs_dead_lettered"
-	jobs_recovered     metricName = "jobs_recovered"
-	jobs_rate_limited  metricName = "jobs_rate_limited"
+	jobs_enqueued_total      metricName = "jobs_enqueued_total"
+	jobs_started_total       metricName = "jobs_started_total"
+	jobs_succeeded_total     metricName = "jobs_succeeded_total"
+	jobs_failed_total        metricName = "jobs_failed_total"
+	jobs_retried_total       metricName = "jobs_retried_total"
+	jobs_dead_lettered_total metricName = "jobs_dead_lettered_total"
+	jobs_recovered_total     metricName = "jobs_recovered_total"
+	jobs_scheduled_total     metricName = "jobs_scheduled_total"
+	jobs_rate_limited_total  metricName = "jobs_rate_limited_total"
 
 	jobs_duration metricName = "jobs_duration"
 )
 
 var countersOptions []prometheus.CounterOpts = []prometheus.CounterOpts{
 	prometheus.CounterOpts{
-		Name: string(jobs_enqueued),
+		Name: string(jobs_enqueued_total),
 		Help: "A counter for jobs enqueued.",
 	},
 	prometheus.CounterOpts{
-		Name: string(jobs_started),
+		Name: string(jobs_started_total),
 		Help: "A counter for jobs started.",
 	},
 	prometheus.CounterOpts{
-		Name: string(jobs_succeeded),
+		Name: string(jobs_succeeded_total),
 		Help: "A counter for jobs succeeded.",
 	},
 	prometheus.CounterOpts{
-		Name: string(jobs_failed),
+		Name: string(jobs_failed_total),
 		Help: "A counter for jobs failed.",
 	},
 	prometheus.CounterOpts{
-		Name: string(jobs_retried),
+		Name: string(jobs_retried_total),
 		Help: "A counter for jobs retried.",
 	},
 	prometheus.CounterOpts{
-		Name: string(jobs_dead_lettered),
+		Name: string(jobs_dead_lettered_total),
 		Help: "A counter for jobs dead-lettered.",
 	},
 	prometheus.CounterOpts{
-		Name: string(jobs_recovered),
+		Name: string(jobs_recovered_total),
 		Help: "A counter for jobs recovered.",
 	},
 	prometheus.CounterOpts{
-		Name: string(jobs_rate_limited),
+		Name: string(jobs_scheduled_total),
+		Help: "A counter for jobs scheduled.",
+	},
+	prometheus.CounterOpts{
+		Name: string(jobs_rate_limited_total),
 		Help: "A counter for jobs rate-limited.",
 	},
 }
@@ -128,34 +135,38 @@ func NewObserver(pmRgstry *prometheus.Registry) (Observer, error) {
 }
 
 func (o *observer) JobEnqueued() {
-	o.counters[string(jobs_enqueued)].Inc()
+	o.counters[string(jobs_enqueued_total)].Inc()
 }
 
 func (o *observer) JobStarted() {
-	o.counters[string(jobs_started)].Inc()
+	o.counters[string(jobs_started_total)].Inc()
 }
 
 func (o *observer) JobFinished(duration time.Duration, err error) {
 	if err != nil {
-		o.counters[string(jobs_failed)].Inc()
+		o.counters[string(jobs_failed_total)].Inc()
 	} else {
-		o.counters[string(jobs_succeeded)].Inc()
+		o.counters[string(jobs_succeeded_total)].Inc()
 	}
 	o.histograms[string(jobs_duration)].Observe(duration.Seconds())
 }
 
 func (o *observer) JobRetried() {
-	o.counters[string(jobs_retried)].Inc()
+	o.counters[string(jobs_retried_total)].Inc()
 }
 
 func (o *observer) JobDeadLettered() {
-	o.counters[string(jobs_dead_lettered)].Inc()
+	o.counters[string(jobs_dead_lettered_total)].Inc()
 }
 
 func (o *observer) JobRecovered() {
-	o.counters[string(jobs_recovered)].Inc()
+	o.counters[string(jobs_recovered_total)].Inc()
+}
+
+func (o *observer) JobScheduled() {
+	o.counters[string(jobs_scheduled_total)].Inc()
 }
 
 func (o *observer) JobRateLimited() {
-	o.counters[string(jobs_rate_limited)].Inc()
+	o.counters[string(jobs_rate_limited_total)].Inc()
 }

@@ -22,6 +22,8 @@ for _, job in ipairs(jobs) do
 	redis.call("ZINCRBY", KEYS[3], increment, job)
 end
 
+return #jobs
+
 `
 
 // take out all the jobs from DELAYED for which current_time >= scheduled_time and move them to READY with their assigned priority.
@@ -35,5 +37,7 @@ for _, job in ipairs(jobs) do
 	redis.call("ZADD", KEYS[2], score, job)
 	redis.call("ZREM", KEYS[1], job)
 end
+
+return #jobs
 
 `

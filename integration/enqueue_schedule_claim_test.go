@@ -30,9 +30,9 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 	ctx := t.Context()
 
 	client, err := redis.LoadRedis(opts)
-if err != nil {
-    t.Fatalf("error loading redis: %v", err)
-}
+	if err != nil {
+		t.Fatalf("error loading redis: %v", err)
+	}
 
 	t.Cleanup(func() {
 		if err := client.Close(); err != nil {
@@ -104,7 +104,7 @@ if err != nil {
 		return
 	}
 
-	scheduler, err := lib.NewScheduler(opts)
+	scheduler, err := lib.NewScheduler(obs, opts)
 	if err != nil {
 		t.Fatalf("scheduler initialization failed: %v", err)
 	}

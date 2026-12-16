@@ -7,9 +7,10 @@ import (
 
 	redisClient "github.com/redis/go-redis/v9"
 
-	"github.com/hrpofficial736/delegate/lib/config"
 	"github.com/hrpofficial736/delegate/internal/redis"
+	"github.com/hrpofficial736/delegate/lib/config"
 	"github.com/hrpofficial736/delegate/lib/types"
+	"github.com/hrpofficial736/delegate/observability"
 )
 
 type Scheduler interface {
@@ -21,18 +22,22 @@ type Scheduler interface {
 type scheduler struct {
 	cfg *config.Config
 	ri  redis.RedisInterface
+	obs observability.Observer
 }
 
-func NewScheduler(opts *redisClient.Options) (Scheduler, error) {
+func NewScheduler(obs observability.Observer, opts *redisClient.Options) (Scheduler, error) {
 	ri, err := redis.NewRedisInterface(opts)
-if err != nil {
-    return nil, err
-}
+	if err != nil {
+		return nil, err
+	}
 	cfg, err := config.LoadConfig()
-if err != nil {
-slog.Error("config load failed", "err", err)
-}
-	return &scheduler{cfg, ri}, nil
+	if err != nil {
+		slog.Error("config load failed", "err", err)
+	}
+	if obs == nil {
+		obs = observability.NewNoopObserver()
+	}
+	return &scheduler{cfg, ri, obs}, nil
 }
 
 // transferring jobs from SCHEDULES queue to the READY queue
@@ -58,6 +63,15 @@ func (s *scheduler) scheduleCronJobs(ctx context.Context) error {
 		return err
 	}
 
+
+	var i int64 = 0
+	jobsScheduled := result.(int64)
+
+	for i < jobsScheduled {
+		s.obs.JobScheduled()
+		i++
+	}
+
 	return nil
 }
 
@@ -79,6 +93,15 @@ func (s *scheduler) scheduleDelayedJobs(ctx context.Context) error {
 
 	if err != nil {
 		return err
+	}
+
+
+	var i int64 = 0
+	jobsScheduled := result.(int64)
+
+	for i < jobsScheduled {
+		s.obs.JobScheduled()
+		i++
 	}
 
 	return nil
