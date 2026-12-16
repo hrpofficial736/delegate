@@ -42,13 +42,16 @@ func NewEnqueueJobInterface(
 	jc types.DefaultJobConfiguration,
 	obs observability.Observer,
 	opts *redisClient.Options,
-) EnqueueJobInterface {
-	ri := redis.NewRedisInterface(opts)
+) (EnqueueJobInterface, error) {
+	ri, err := redis.NewRedisInterface(opts)
+if err != nil {
+    return nil, err
+}
 
 	if obs == nil {
 		obs = observability.NewNoopObserver()
 	}
-	return &enqueueJobStruct{cfg, ri, jc, obs}
+	return &enqueueJobStruct{cfg, ri, jc, obs}, nil
 }
 
 func (e *enqueueJobStruct) EnqueueJob(ctx context.Context, cfg JobConfig) error {

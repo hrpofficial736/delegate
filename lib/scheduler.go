@@ -23,13 +23,16 @@ type scheduler struct {
 	ri  redis.RedisInterface
 }
 
-func NewScheduler(opts *redisClient.Options) Scheduler {
-	ri := redis.NewRedisInterface(opts)
+func NewScheduler(opts *redisClient.Options) (Scheduler, error) {
+	ri, err := redis.NewRedisInterface(opts)
+if err != nil {
+    return nil, err
+}
 	cfg, err := config.LoadConfig()
 if err != nil {
 slog.Error("config load failed", "err", err)
 }
-	return &scheduler{cfg, ri}
+	return &scheduler{cfg, ri}, nil
 }
 
 // transferring jobs from SCHEDULES queue to the READY queue

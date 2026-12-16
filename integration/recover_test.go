@@ -24,7 +24,10 @@ func TestRecover(t *testing.T) {
 		DB:       0,
 		Protocol: 2,
 	}
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+if err != nil {
+    t.Fatalf("error loading redis: %v", err)
+}
 
 	ctx := t.Context()
 	if err := client.FlushDB(ctx).Err(); err != nil {
@@ -74,7 +77,10 @@ func TestRecover(t *testing.T) {
 		t.Fatalf("TestRecover test failed: %v", err)
 	}
 
-	recoverer := lib.NewRecoverer(obs, opts)
+	recoverer, err := lib.NewRecoverer(obs, opts)
+	if err != nil {
+		t.Fatalf("recoverer initialization failed: %v", err)
+	}
 
 	newCtx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	recovererDone := make(chan error, 1)

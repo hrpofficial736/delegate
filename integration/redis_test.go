@@ -13,12 +13,15 @@ import (
 )
 
 func TestLoadRedis(t *testing.T) {
-	client := redis.LoadRedis(&redisClient.Options{
+	client, err := redis.LoadRedis(&redisClient.Options{
 		Addr:     "localhost:6378",
 		Password: "",
 		DB:       0,
 		Protocol: 2,
 	})
+	if err != nil {
+		t.Fatalf("error loading redis: %v", err)
+	}
 	ctx := t.Context()
 
 	t.Cleanup(func() {
@@ -34,7 +37,7 @@ func TestLoadRedis(t *testing.T) {
 		}
 	})
 
-	_, err := client.Set(ctx, "foo", "bar", 0).Result()
+	_, err = client.Set(ctx, "foo", "bar", 0).Result()
 
 	if err != nil {
 		t.Fatal("LoadRedis test failed")
@@ -61,13 +64,16 @@ func TestRunLuaScript(t *testing.T) {
 		DB:       0,
 		Protocol: 2,
 	}
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+	if err != nil {
+		t.Fatalf("error loading redis: %v", err)
+	}
 	ctx := t.Context()
 
 	if err := client.FlushDB(ctx).Err(); err != nil {
 		t.Fatalf("flush test Redis: %v", err)
 	}
-		
+
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -80,18 +86,13 @@ func TestRunLuaScript(t *testing.T) {
 			t.Errorf("close Redis client: %v", err)
 		}
 	})
-	script := `
-	redis.call('SET', KEYS[1], ARGV[1])
 
-	local value = redis.call('GET', KEYS[1])
+	ri, err := redis.NewRedisInterface(opts)
+	if err != nil {
+		t.Fatalf("redis interface initialization failed: %v", err)
+	}
 
-	return value
-
-	`
-
-	ri := redis.NewRedisInterface(opts)
-
-	result, err := ri.RunLuaScript(ctx, script, []string{"foo"}, []interface{}{"bar"})
+	result, err := ri.RunLuaScript(ctx, "TEST_SCRIPT", []string{"foo"}, []interface{}{"bar"})
 
 	if err != nil {
 		t.Fatal("RunLuaScript test failed")

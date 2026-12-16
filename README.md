@@ -188,7 +188,7 @@ func main() {
 		Protocol: 2,
 	}
 
-	worker := lib.NewWorker(obs, opts)
+	worker, err := lib.NewWorker(obs, opts)
 	worker.HandleJob("sample_job", func(ctx context.Context, j *types.Job) error {
 		fmt.Println("Hello,", j.Payload["name"])
 		return nil

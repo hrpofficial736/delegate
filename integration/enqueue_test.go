@@ -4,7 +4,6 @@ package integration
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -24,7 +23,10 @@ func TestEnqueueJob(t *testing.T) {
 		DB:       0,
 		Protocol: 2,
 	}
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+if err != nil {
+    t.Fatalf("error loading redis: %v", err)
+}
 	ctx := t.Context()
 
 	if err := client.FlushDB(ctx).Err(); err != nil {
@@ -52,10 +54,10 @@ func TestEnqueueJob(t *testing.T) {
 	}
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		slog.Error("config load failed", "err", err)
+		t.Fatalf("config load failed: %v", err)
 	}
 	priority, maxRetries := 0, 0
-	enqInterface := lib.NewEnqueueJobInterface(
+	enqInterface, err := lib.NewEnqueueJobInterface(
 		cfg,
 		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
@@ -64,6 +66,10 @@ func TestEnqueueJob(t *testing.T) {
 		obs,
 		opts,
 	)
+
+	if err != nil {
+		t.Fatalf("enqueuer initialization failed: %v", err)
+	}
 
 	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "ready_job",

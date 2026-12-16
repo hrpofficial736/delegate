@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -27,7 +26,10 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 		DB:       0,
 		Protocol: 2,
 	}
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+	if err != nil {
+		t.Fatalf("error loading redis: %v", err)
+	}
 
 	ctx := t.Context()
 	if err := client.FlushDB(ctx).Err(); err != nil {
@@ -51,16 +53,15 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 	obs, obsErr := observability.NewObserver(rgstry)
 
 	if obsErr != nil {
-		t.Fatal("TestEnqueueClaimDLQ test failed", obsErr)
-		return
+		t.Fatalf("TestEnqueueClaimDLQ test failed: %v", obsErr)
 	}
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		slog.Error("config load failed", "err", err)
+		t.Fatalf("config load failed: %v", err)
 	}
 	priority, maxRetries := 0, 5
-	enqInterface := lib.NewEnqueueJobInterface(
+	enqInterface, err := lib.NewEnqueueJobInterface(
 		cfg,
 		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
@@ -70,6 +71,10 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 		opts,
 	)
 
+	if err != nil {
+		t.Fatalf("enqueuer initialization failed: %v", err)
+	}
+
 	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "dlq_job",
 		Payload: map[string]string{"name": "Harshit"},
@@ -77,11 +82,13 @@ func TestEnqueueClaimDLQ(t *testing.T) {
 	})
 
 	if err != nil {
-		t.Fatal("TestEnqueueClaimDLQ test failed")
-		return
+		t.Fatalf("TestEnqueueClaimDLQ test failed: %v", err)
 	}
 
-	worker := lib.NewWorker(obs, opts)
+	worker, err := lib.NewWorker(obs, opts)
+	if err != nil {
+		t.Fatalf("worker initialization failed: %v", err)
+	}
 
 	newCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	workerDone := make(chan error, 1)

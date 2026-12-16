@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -30,7 +29,10 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 
 	ctx := t.Context()
 
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+if err != nil {
+    t.Fatalf("error loading redis: %v", err)
+}
 
 	t.Cleanup(func() {
 		if err := client.Close(); err != nil {
@@ -55,15 +57,15 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 	obs, obsErr := observability.NewObserver(rgstry)
 
 	if obsErr != nil {
-		t.Fatal("TestEnqueueScheduleClaim test failed", obsErr)
+		t.Fatalf("TestEnqueueScheduleClaim test failed: %v", obsErr)
 		return
 	}
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		slog.Error("config load failed", "err", err)
+		t.Fatalf("config load failed: %v", err)
 	}
 	priority, maxRetries := 0, 0
-	enqInterface := lib.NewEnqueueJobInterface(
+	enqInterface, err := lib.NewEnqueueJobInterface(
 		cfg,
 		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
@@ -72,6 +74,10 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 		obs,
 		opts,
 	)
+
+	if err != nil {
+		t.Fatalf("enqueuer initialization failed: %v", err)
+	}
 
 	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "cron_job",
@@ -98,9 +104,14 @@ func TestEnqueueScheduleClaim(t *testing.T) {
 		return
 	}
 
-	scheduler := lib.NewScheduler(opts)
-	worker := lib.NewWorker(obs, opts)
-
+	scheduler, err := lib.NewScheduler(opts)
+	if err != nil {
+		t.Fatalf("scheduler initialization failed: %v", err)
+	}
+	worker, err := lib.NewWorker(obs, opts)
+	if err != nil {
+		t.Fatalf("worker initialization failed: %v", err)
+	}
 	newCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	schedulerDone := make(chan error, 1)

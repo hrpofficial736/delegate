@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -27,7 +26,10 @@ func TestEnqueueClaimRetry(t *testing.T) {
 		DB:       0,
 		Protocol: 2,
 	}
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+	if err != nil {
+		t.Fatalf("error loading redis: %v", err)
+	}
 
 	ctx := t.Context()
 	if err := client.FlushDB(ctx).Err(); err != nil {
@@ -49,15 +51,15 @@ func TestEnqueueClaimRetry(t *testing.T) {
 	obs, obsErr := observability.NewObserver(rgstry)
 
 	if obsErr != nil {
-		t.Fatal("TestEnqueueClaimRetry test failed", obsErr)
+		t.Fatalf("TestEnqueueClaimRetry test failed: %v", obsErr)
 		return
 	}
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		slog.Error("config load failed", "err", err)
+		t.Fatalf("config load failed: %v", err)
 	}
 	priority, maxRetries := 0, 2
-	enqInterface := lib.NewEnqueueJobInterface(
+	enqInterface, err := lib.NewEnqueueJobInterface(
 		cfg,
 		types.DefaultJobConfiguration{
 			DefaultPriority:   &priority,
@@ -66,6 +68,10 @@ func TestEnqueueClaimRetry(t *testing.T) {
 		obs,
 		opts,
 	)
+	if err != nil {
+		t.Fatalf("enqueuer initialization failed: %v", err)
+	}
+	
 
 	err = enqInterface.EnqueueJob(ctx, lib.JobConfig{
 		Name:    "retry_job",
@@ -74,10 +80,13 @@ func TestEnqueueClaimRetry(t *testing.T) {
 	})
 
 	if err != nil {
-		t.Fatal("TestEnqueueClaimRetry test failed")
+		t.Fatalf("TestEnqueueClaimRetry test failed: %v", err)
 		return
 	}
-	worker := lib.NewWorker(obs, opts)
+	worker, err := lib.NewWorker(obs, opts)
+	if err != nil {
+		t.Fatalf("worker initialization failed: %v", err)
+	}
 
 	newCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	workerDone := make(chan error, 1)

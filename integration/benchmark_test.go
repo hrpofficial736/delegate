@@ -32,7 +32,10 @@ func BenchmarkEnqueueJob(b *testing.B) {
 		Protocol: 2,
 	}
 
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+	if err != nil {
+		b.Fatalf("error loading redis: %v", err)
+	}
 	ctx := context.Background()
 
 	b.Cleanup(func() {
@@ -50,12 +53,16 @@ func BenchmarkEnqueueJob(b *testing.B) {
 		b.Fatal(err)
 	}
 
-	enqueuer := lib.NewEnqueueJobInterface(
+	enqueuer, err := lib.NewEnqueueJobInterface(
 		cfg,
 		types.DefaultJobConfiguration{},
 		nil,
 		opts,
 	)
+
+	if err != nil {
+		b.Fatalf("enqueuer initialization failed: %v", err)
+	}
 
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -80,7 +87,6 @@ func BenchmarkWorkerBatch(b *testing.B) {
 	b.Setenv("QUEUE_LIMIT", "10000")
 	b.Setenv("DEFAULT_TOKEN_COUNT", "10000")
 
-
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		b.Fatal(err)
@@ -92,7 +98,10 @@ func BenchmarkWorkerBatch(b *testing.B) {
 		DB:       cfg.RedisDB,
 		Protocol: 2,
 	}
-	client := redis.LoadRedis(opts)
+	client, err := redis.LoadRedis(opts)
+	if err != nil {
+		b.Fatalf("error loading redis: %v", err)
+	}
 	ctx := context.Background()
 
 	b.Cleanup(func() {
@@ -110,9 +119,13 @@ func BenchmarkWorkerBatch(b *testing.B) {
 		b.Fatal(err)
 	}
 
-	enqueuer := lib.NewEnqueueJobInterface(
+	enqueuer, err := lib.NewEnqueueJobInterface(
 		cfg, types.DefaultJobConfiguration{}, nil, opts,
 	)
+
+	if err != nil {
+		b.Fatalf("enqueuer initialization failed: %v", err)
+	}
 
 	for i := 0; i < b.N; i++ {
 		if err := enqueuer.EnqueueJob(ctx, lib.JobConfig{
@@ -123,15 +136,17 @@ func BenchmarkWorkerBatch(b *testing.B) {
 		}
 	}
 
-	worker := lib.NewWorker(nil, opts)
+	worker, err := lib.NewWorker(nil, opts)
+	if err != nil {
+		b.Fatalf("worker initialization failed: %v", err)
+	}
 	finished := make(chan struct{}, b.N)
 	worker.HandleJob("worker_benchmark_job", func(ctx context.Context, job *types.Job) error {
 		finished <- struct{}{}
 		return nil
 	})
 
-
-	workerCtx, cancel := context.WithTimeout(ctx, 60 * time.Second)
+	workerCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	workerDone := make(chan error, 1)
 	go func() { workerDone <- worker.StartWorker(workerCtx) }()
 	joined := false
@@ -190,5 +205,5 @@ func BenchmarkWorkerBatch(b *testing.B) {
 }
 
 func BenchmarkScheduler(b *testing.B) {
-	
+
 }

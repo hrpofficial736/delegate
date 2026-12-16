@@ -22,9 +22,13 @@ type redisStruct struct {
 	luaScripts map[string]*redis.Script
 }
 
-func NewRedisInterface(opts *redis.Options) RedisInterface {
+func NewRedisInterface(opts *redis.Options) (RedisInterface, error) {
+	client, err := LoadRedis(opts)
+	if err != nil {
+		return nil, err
+	}
 	r := &redisStruct{
-		client: LoadRedis(opts),
+		client: client,
 	}
 	r.luaScripts = map[string]*redis.Script{
 		"ENQUEUE_SCRIPT": redis.NewScript(scripts.ENQUEUE_SCRIPT),
@@ -34,9 +38,10 @@ func NewRedisInterface(opts *redis.Options) RedisInterface {
 		"DELAYED_JOBS_SCHEDULER_SCRIPT": redis.NewScript(scripts.DELAYED_JOBS_SCHEDULER_SCRIPT),
 		"RECOVERER_SCRIPT": redis.NewScript(scripts.RECOVERER_SCRIPT),
 		"DLQ_SCRIPT": redis.NewScript(scripts.DLQ_SCRIPT),
+		"TEST_SCRIPT": redis.NewScript(scripts.TEST_SCRIPT),
 	}
 
-	return r
+	return r, nil
 }
 
 func (r *redisStruct) RemoveASpecificMemberFromSortedSet(

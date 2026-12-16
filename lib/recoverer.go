@@ -24,8 +24,11 @@ type recoverer struct {
 	obs observability.Observer
 }
 
-func NewRecoverer(obs observability.Observer, opts *redisClient.Options) Recoverer {
-	ri := redis.NewRedisInterface(opts)
+func NewRecoverer(obs observability.Observer, opts *redisClient.Options) (Recoverer, error) {
+	ri, err := redis.NewRedisInterface(opts)
+if err != nil {
+    return nil, err
+}
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		slog.Error("config load failed", "err", err)
@@ -34,7 +37,7 @@ func NewRecoverer(obs observability.Observer, opts *redisClient.Options) Recover
 	if obs == nil {
 		obs = observability.NewNoopObserver()
 	}
-	return &recoverer{cfg, ri, obs}
+	return &recoverer{cfg, ri, obs}, nil
 }
 
 func (r *recoverer) checkAndRecover(ctx context.Context) error {

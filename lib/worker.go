@@ -34,19 +34,22 @@ type worker struct {
 	obs observability.Observer
 }
 
-func NewWorker(obs observability.Observer, opts *redisClient.Options) Worker {
+func NewWorker(obs observability.Observer, opts *redisClient.Options) (Worker, error) {
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		slog.Error("config load failed", "err", err)
 	}
-	ri := redis.NewRedisInterface(opts)
+	ri, err := redis.NewRedisInterface(opts)
+if err != nil {
+    return nil, err
+}
 	ei := NewEntriesInterface()
 
 	if obs == nil {
 		obs = observability.NewNoopObserver()
 	}
 
-	return &worker{cfg, ri, ei, obs}
+	return &worker{cfg, ri, ei, obs}, nil
 }
 
 func (w *worker) StartWorker(ctx context.Context) error {
