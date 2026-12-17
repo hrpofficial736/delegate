@@ -14,6 +14,7 @@ func NewNoopObserver() Observer {
 type noopObserver struct{}
 
 func (noopObserver) JobEnqueued()                     {}
+func (noopObserver) JobClaimed()                     {}
 func (noopObserver) JobStarted()                      {}
 func (noopObserver) JobFinished(time.Duration, error) {}
 func (noopObserver) JobRetried()                      {}
@@ -24,6 +25,7 @@ func (noopObserver) JobRateLimited()                  {}
 
 type Observer interface {
 	JobEnqueued()
+	JobClaimed()
 	JobStarted()
 	JobFinished(time.Duration, error)
 	JobRetried()
@@ -39,6 +41,9 @@ type observer struct {
 
 	// histograms
 	histograms map[string]prometheus.Histogram
+
+	// gauges
+	gauges map[string]prometheus.Gauge
 }
 
 type metricName string
@@ -55,6 +60,8 @@ const (
 	jobs_rate_limited_total  metricName = "jobs_rate_limited_total"
 
 	jobs_duration metricName = "jobs_duration"
+
+	jobs_queue_depth_total metricName = "jobs_queue_depth_total"
 )
 
 var countersOptions []prometheus.CounterOpts = []prometheus.CounterOpts{
@@ -103,6 +110,13 @@ var histogramsOptions []prometheus.HistogramOpts = []prometheus.HistogramOpts{
 	},
 }
 
+var gaugeOptions []prometheus.GaugeOpts = []prometheus.GaugeOpts{
+	prometheus.GaugeOpts{
+		Name: string(jobs_queue_depth_total),
+		Help: "A gauge for jobs queue depth.",
+	},
+}
+
 func NewObserver(pmRgstry *prometheus.Registry) (Observer, error) {
 	if pmRgstry == nil {
 		return nil, fmt.Errorf("nil prometheus registry!")
@@ -131,11 +145,25 @@ func NewObserver(pmRgstry *prometheus.Registry) (Observer, error) {
 		o.histograms[opt.Name] = histogram
 	}
 
+	for _, opt := range gaugeOptions {
+		gauge := prometheus.NewGauge(opt)
+		err := pmRgstry.Register(gauge)
+		if err != nil {
+			return nil, fmt.Errorf("failed to register gauge in prometheus registry: %w", err)
+		}
+		o.gauges[opt.Name] = gauge
+	}
+
 	return o, nil
 }
 
 func (o *observer) JobEnqueued() {
+	o.gauges[string(jobs_queue_depth_total)].Inc()
 	o.counters[string(jobs_enqueued_total)].Inc()
+}
+
+func (o *observer) JobClaimed() {
+	o.gauges[string(jobs_queue_depth_total)].Dec()
 }
 
 func (o *observer) JobStarted() {
@@ -152,6 +180,7 @@ func (o *observer) JobFinished(duration time.Duration, err error) {
 }
 
 func (o *observer) JobRetried() {
+	o.gauges[string(jobs_queue_depth_total)].Inc()
 	o.counters[string(jobs_retried_total)].Inc()
 }
 
@@ -160,6 +189,7 @@ func (o *observer) JobDeadLettered() {
 }
 
 func (o *observer) JobRecovered() {
+	o.gauges[string(jobs_queue_depth_total)].Inc()
 	o.counters[string(jobs_recovered_total)].Inc()
 }
 
