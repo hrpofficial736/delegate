@@ -131,6 +131,8 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 		return nil
 	}
 
+	w.obs.JobClaimed()
+
 	var job *types.Job
 
 	jobInString := result.(string)
