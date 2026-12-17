@@ -125,6 +125,7 @@ func NewObserver(pmRgstry *prometheus.Registry) (Observer, error) {
 	o := &observer{
 		counters:   make(map[string]prometheus.Counter),
 		histograms: make(map[string]prometheus.Histogram),
+		gauges: make(map[string]prometheus.Gauge),
 	}
 
 	for _, opt := range countersOptions {
