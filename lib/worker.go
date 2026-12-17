@@ -94,6 +94,11 @@ func (w *worker) startRenewalProcess(
 }
 
 func (w *worker) checkAndDoWork(ctx context.Context) error {
+	depth, err := w.ri.GetSortedSetLength(ctx, string(types.READY))
+	if err != nil {
+		return fmt.Errorf("error getting the sorted set length:%w", err)
+	}
+	w.obs.JobQueueDepthChecked(float64(depth))
 	result, err := w.ri.RunLuaScript(
 		ctx,
 		"WORKER_SCRIPT",
@@ -131,7 +136,6 @@ func (w *worker) checkAndDoWork(ctx context.Context) error {
 		return nil
 	}
 
-	w.obs.JobClaimed()
 
 	var job *types.Job
 

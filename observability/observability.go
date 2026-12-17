@@ -14,7 +14,7 @@ func NewNoopObserver() Observer {
 type noopObserver struct{}
 
 func (noopObserver) JobEnqueued()                     {}
-func (noopObserver) JobClaimed()                     {}
+func (noopObserver) JobQueueDepthChecked(float64)                     {}
 func (noopObserver) JobStarted()                      {}
 func (noopObserver) JobFinished(time.Duration, error) {}
 func (noopObserver) JobRetried()                      {}
@@ -25,7 +25,7 @@ func (noopObserver) JobRateLimited()                  {}
 
 type Observer interface {
 	JobEnqueued()
-	JobClaimed()
+	JobQueueDepthChecked(float64)
 	JobStarted()
 	JobFinished(time.Duration, error)
 	JobRetried()
@@ -159,12 +159,11 @@ func NewObserver(pmRgstry *prometheus.Registry) (Observer, error) {
 }
 
 func (o *observer) JobEnqueued() {
-	o.gauges[string(jobs_queue_depth_total)].Inc()
 	o.counters[string(jobs_enqueued_total)].Inc()
 }
 
-func (o *observer) JobClaimed() {
-	o.gauges[string(jobs_queue_depth_total)].Dec()
+func (o *observer) JobQueueDepthChecked(num float64) {
+	o.gauges[string(jobs_queue_depth_total)].Set(num)
 }
 
 func (o *observer) JobStarted() {
@@ -181,7 +180,6 @@ func (o *observer) JobFinished(duration time.Duration, err error) {
 }
 
 func (o *observer) JobRetried() {
-	o.gauges[string(jobs_queue_depth_total)].Inc()
 	o.counters[string(jobs_retried_total)].Inc()
 }
 
@@ -190,7 +188,6 @@ func (o *observer) JobDeadLettered() {
 }
 
 func (o *observer) JobRecovered() {
-	o.gauges[string(jobs_queue_depth_total)].Inc()
 	o.counters[string(jobs_recovered_total)].Inc()
 }
 

@@ -10,6 +10,7 @@ import (
 
 type RedisInterface interface {
 	// sorted set functions
+	GetSortedSetLength(context.Context, string) (int64, error)
 	RemoveASpecificMemberFromSortedSet(context.Context, string, string) error
 	UpdateMemberScore(context.Context, string, int64, string) error
 
@@ -74,6 +75,16 @@ func (r *redisStruct) UpdateMemberScore(
 	}
 
 	return nil
+}
+
+func (r *redisStruct) GetSortedSetLength(ctx context.Context, key string) (int64, error) {
+	result, err := r.client.ZCard(ctx, key).Result()
+
+	if err != nil {
+		return 0, err
+	}
+
+	return result, nil
 }
 
 func (r *redisStruct) RunLuaScript(ctx context.Context, script string, keys []string, values []interface{}) (interface{}, error) {
