@@ -53,7 +53,7 @@ if err != nil {
 }
 
 func (w *worker) StartWorker(ctx context.Context) error {
-	ticker := time.NewTicker(time.Millisecond)
+	ticker := time.NewTicker(100 * time.Millisecond)
 
 	for {
 		select {

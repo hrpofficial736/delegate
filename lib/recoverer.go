@@ -65,7 +65,6 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 
 	var i int64 = 0
 	jobsRecovered := result.(int64)
-	slog.Debug("jobs recovered", "count", jobsRecovered)
 
 	for i < jobsRecovered {
 		r.obs.JobRecovered()
