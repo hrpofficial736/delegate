@@ -59,11 +59,19 @@ func (r *recoverer) checkAndRecover(ctx context.Context) error {
 		return err
 	}
 
-	if result == "ok" {
+	if result == "ok" || result == "full" {
 		return nil
 	}
 
-	r.obs.JobRecovered()
+	var i int64 = 0
+	jobsRecovered := result.(int64)
+	slog.Debug("jobs recovered", "count", jobsRecovered)
+
+	for i < jobsRecovered {
+		r.obs.JobRecovered()
+		i++
+	}
+
 
 	return nil
 

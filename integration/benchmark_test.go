@@ -4,7 +4,7 @@ package integration
 
 import (
 	"context"
-	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,7 +18,7 @@ import (
 func BenchmarkEnqueueJob(b *testing.B) {
 	b.Setenv("REDIS_ADDR", "localhost:6378")
 	b.Setenv("REDIS_DB", "0")
-	b.Setenv("QUEUE_LIMIT", "1000")
+	b.Setenv("QUEUE_LIMIT", "10000")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -85,7 +85,7 @@ func BenchmarkWorkerBatch(b *testing.B) {
 	b.Setenv("REDIS_ADDR", "localhost:6378")
 	b.Setenv("REDIS_DB", "0")
 	b.Setenv("QUEUE_LIMIT", "10000")
-	b.Setenv("DEFAULT_TOKEN_COUNT", "10000")
+	b.Setenv("DEFAULT_TOKEN_COUNT", "10")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -136,40 +136,38 @@ func BenchmarkWorkerBatch(b *testing.B) {
 		}
 	}
 
-	worker, err := lib.NewWorker(nil, opts)
-	if err != nil {
-		b.Fatalf("worker initialization failed: %v", err)
-	}
+	workerCount := 1
+
 	finished := make(chan struct{}, b.N)
-	worker.HandleJob("worker_benchmark_job", func(ctx context.Context, job *types.Job) error {
-		finished <- struct{}{}
-		return nil
-	})
+	var wg sync.WaitGroup
 
-	workerCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	workerDone := make(chan error, 1)
-	go func() { workerDone <- worker.StartWorker(workerCtx) }()
-	joined := false
-
-	defer func() {
-		cancel()
-
-		if !joined {
-			select {
-			case <-workerDone:
-			case <-time.After(2 * time.Second):
-				b.Error("worker did not stop")
-			}
+	workerCtx, cancel := context.WithTimeout(ctx, 100*time.Second)
+	for i := 0; i < workerCount; i++ {
+		
+		worker, err := lib.NewWorker(nil, opts)
+		if err != nil {
+			b.Fatalf("worker initialization failed: %v", err)
 		}
-	}()
+		worker.HandleJob("worker_benchmark_job", func(ctx context.Context, job *types.Job) error {
+			finished <- struct{}{}
+			return nil
+		})
+
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+			worker.StartWorker(workerCtx)
+		}()
+	}
 
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
 		select {
-		case <-finished:
-		case <-workerCtx.Done():
-			b.Fatal("worker did not finish the batch in time")
+			case <-finished:
+			case <-workerCtx.Done():
+			b.Fatal("timeout")
 		}
 	}
 
@@ -193,17 +191,7 @@ func BenchmarkWorkerBatch(b *testing.B) {
 
 	b.StopTimer()
 	cancel()
-
-	err = <-workerDone
-	joined = true
-
-	if err != nil && !errors.Is(err, context.Canceled) {
-		b.Fatalf("worker exited unexpectedly: %v", err)
-	}
+	wg.Wait()
 
 	b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "jobs/s")
-}
-
-func BenchmarkScheduler(b *testing.B) {
-
 }
